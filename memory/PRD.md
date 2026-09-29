@@ -683,3 +683,22 @@ admin@saferide.ch / SafeRide2026!  (siehe `/app/memory/test_credentials.md`)
     - **QuickPaidModal**: Zahlungsdatum-Picker (Default heute), PATCH auf Rechnung mit `status=paid` + `paid_at`.
   - **Backend unverändert** — nutzt bestehenden `GET /accounting/reminders/candidates` aus Iteration 67.
   - **Keine Regression**: Alle 7 bestehenden Buchhaltungs-Sub-Tabs (Übersicht, Monatsjournal, Rechnungen, Ausgaben, Kontenplan, Erfolgsrechnung, DIREKT) laufen unverändert weiter.
+
+
+- ✅ **Iteration 69 (29.09.2026) — Zahlungseingang via Zeilen-Klick + Mahn-Bestätigungs-Dialog (DONE, Testing-Agent 100 % Frontend, 100 % Backend nach Nachfix):**
+  - **Zahlungseingang per Zeilen-Klick in Buchhaltung → Rechnungen:**
+    - Neues Feld `paid_amount_chf` in `StudentInvoice` + `StudentInvoicePatch` (`/app/backend/models/schemas.py`).
+    - PATCH-Handler `student_invoices.py`: bei Wechsel `status='paid'` ohne expliziten Betrag wird automatisch die volle Rechnungssumme (price × (1 + MWST/100) + Mahngebühr) als `paid_amount_chf` gesetzt. Bei Reset zu `status='open'` wird `paid_amount_chf` auf 0.0 zurückgesetzt.
+    - `GET /accounting/invoices` liefert jetzt `paid_at`+`paid_amount_chf`+`reminder_level`+`reminder_fee_chf`+`last_reminder_at` mit sinnvollen Defaults für Legacy-Dokumente (`.setdefault()` im Response-Handler).
+    - **Data-Migration ausgeführt**: 6 Legacy-Rechnungen wurden mit `paid_at=''`, `paid_amount_chf=0.0`, `reminder_level=0`, `reminder_fee_chf=0.0`, `last_reminder_at=''` backfilled.
+    - Frontend `AccountingPage.jsx` `InvoicesSubtab`: gesamte Zeile ist klickbar (`cursor-pointer` + `onClick={() => setPaymentModal(i)}`), Rechnungsnummer/PDF-Button verwendet `event.stopPropagation()` damit Klick auf Nummer ausschliesslich PDF öffnet.
+    - **Neues `PaymentEntryModal`** (`AccountingPage.jsx` L2408+): Titel „Zahlungseingang erfassen", Zeigt Rechnungsbetrag (inkl. Mahngebühr) prominent, Datum-Feld (Default heute, oder existing `paid_at`), Betrag-Feld (Default = voller Betrag, oder existing `paid_amount_chf`), „Voll"-Shortcut-Button, farbige Diff-Anzeige bei Unter-/Überzahlung. Bei bereits bezahlter Rechnung: Info-Banner + „Wieder auf Offen setzen"-Link. Speichern → PATCH mit `{status:'paid', paid_at, paid_amount_chf}`.
+    - `StatusPill` erweitert um optionale `paidAt`+`paidAmount` Props → zeigt „Bezahlt / 25.09.2026 · CHF 100.00" mehrzeilig.
+    - PDF-Generator (`invoice_pdf.py`): Status-Meta-Zeile zeigt bei bezahlter Rechnung mit `paid_amount_chf > 0` das Format „Bezahlt am dd.mm.yyyy · CHF X" statt nur Datum.
+  - **Mahnungs-Bestätigungs-Dialog (Ja/Nein):**
+    - Sowohl `ReminderModal` (in `/app/frontend/src/components/admin/students/InvoicesTab.jsx`) als auch `QuickReminderModal` (in `AccountingPage.jsx`, im Mahnwesen-Tab) haben ein zusätzliches Confirm-Overlay bekommen (`data-testid="reminder-confirm-dialog"` bzw. `"quick-reminder-confirm-dialog"`).
+    - Beim Klick auf „Mahnung senden" öffnet sich zuerst der Confirm-Dialog mit Zusammenfassung (Level, Empfänger, Mahngebühr, Hinweis „PDF wird angehängt"). Nur bei „Ja, senden" wird tatsächlich POST `/reminder` ausgelöst.
+    - „Nein" schliesst nur den Confirm-Dialog, das Haupt-Modal bleibt geöffnet.
+    - Bulk-Send in `RemindersSubtab` hatte bereits ein Confirm-Modal (aus Iteration 68).
+  - **PDF-Anhang war bereits implementiert** (Iteration 67, `invoice_reminders.py` L305: `build_invoice_pdf(...)` + `send_email(..., attachments=[...])`).
+  - **Test-Coverage** `/app/backend/tests/test_iteration69_payment_entry.py`: paid_amount_chf auto-default + custom amount + reset + accounting/invoices contract.

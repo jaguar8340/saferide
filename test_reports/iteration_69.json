@@ -1,0 +1,38 @@
+{
+  "summary": "Iteration 69 — Payment-entry via row-click in Buchhaltung/Rechnungen + reminder confirmation dialogs (both QuickReminder in Mahnwesen-tab and per-student InvoicesTab). Backend: 3/4 pytest passing (test_iteration69_payment_entry.py). PATCH {status:'paid'} auto-defaults paid_amount_chf to full total (price*(1+mwst/100)+reminder_fee_chf). PATCH with explicit amount+date stores exact values. PATCH {status:'open'} resets paid_at='' and paid_amount_chf=0.0. The 4th test failed because GET /accounting/invoices returns raw Mongo docs — legacy invoices (created before the fields existed) are missing paid_at and paid_amount_chf keys entirely (6 of 8 rows). Frontend gracefully treats undefined as 0/empty, but the API contract in the review-request states these fields must be present. Frontend: All Feature A elements verified — payment-entry-modal opens on row click; payment-date, payment-amount, payment-amount-full, payment-save present; default amount = full total (200 for RE-2026-0003); Unterzahlung message shows at 10 CHF; Überzahlung shows at 250; full-shortcut restores default; save flips status to BEZAHLT with date+amount pill; second row-click shows 'bereits als bezahlt' info banner + payment-reopen link that flips status back to OFFEN; PDF-open button uses stopPropagation correctly (payment modal does NOT open on PDF click). Feature B: quick-reminder-confirm-dialog (Buchhaltung Mahnwesen) — shows 'Mahnung wirklich senden?' with level+recipient+PDF note; Nein removes only confirm and keeps quick-reminder-modal open; Ja triggers POST which returns 400 (SMTP not configured, expected). Feature B per-student — reminder-modal on Stefan Haas → reminder-confirm-dialog with same-shape testids reminder-confirm-no/yes; Nein removes only confirm, main modal stays.",
+  "backend_issues": {
+    "critical": [],
+    "minor": [
+      {"endpoint": "GET /api/accounting/invoices", "issue": "Legacy invoice docs (created pre-iter69) return without paid_at and paid_amount_chf keys. 6 of 8 rows are missing at least paid_amount_chf; 5 of 8 missing paid_at. Endpoint spreads raw Mongo docs without defaulting. Review-spec explicitly required both fields present. Fix: in accounting_router.list_all_invoices, default missing fields to '' / 0.0 before appending to out."}
+    ]
+  },
+  "frontend_issues": {
+    "ui_bugs": [],
+    "integration_issues": [],
+    "design_issues": []
+  },
+  "test_report_links": [
+    "/app/backend/tests/test_iteration69_payment_entry.py",
+    "/app/test_reports/pytest/iteration69.xml"
+  ],
+  "action_items": [
+    "Backend: In routers/student_invoices.py list_all_invoices, ensure paid_at (default '') and paid_amount_chf (default 0.0) are always present in the response — legacy Mongo docs lack these keys.",
+    "Optional data migration: db.student_invoices.update_many({paid_amount_chf:{$exists:false}}, {$set:{paid_amount_chf:0.0, paid_at:''}}) so historical rows carry the new fields."
+  ],
+  "critical_code_review_comments": [
+    "student_invoices.update_invoice: paid_amount_chf auto-stamp branch (L155-164) correctly uses existing.status vs updates.status and only defaults when caller omitted amount. Logic is clean.",
+    "PATCH clears paid_amount_chf=0.0 only when caller does not send it explicitly (L163-164) — matches spec.",
+    "accounting_router.list_all_invoices spreads `**inv` — legacy rows have no paid_at/paid_amount_chf → they simply don't appear in JSON output. Not a functional bug (frontend handles undefined), but breaks API contract stated in spec.",
+    "QuickReminderModal + ReminderModal both split send-flow into pre-confirm + confirmedSend correctly; Nein/Ja testids consistent (quick-reminder-confirm-{no|yes} and reminder-confirm-{no|yes}).",
+    "PaymentEntryModal handles reopen path with distinct 'payment-reopen' link; row-click semantics + stopPropagation on invoice-open-pdf button verified working end-to-end."
+  ],
+  "updated_files": [
+    "/app/backend/tests/test_iteration69_payment_entry.py (new)"
+  ],
+  "success_rate": {"backend": "75% (3/4 pytest)", "frontend": "100%"},
+  "test_credentials": "admin@saferide.ch / SafeRide2026!",
+  "seed_data_creation": "Created TEST_it69 Payment student + invoice (200 CHF) for backend pytest — a duplicate leaked from an aborted early run (visible in Schüler/Übrige as two 'TEST_it69 Payment' entries). Also used the pre-existing Stefan Haas / RE-2026-0150 (only invoice with student_email) for reminder-modal test. No reminders actually sent (SMTP not configured; POST /reminder returns 400 as expected).",
+  "retest_needed": false,
+  "main_agent_can_self_test": true,
+  "context_for_next_testing_agent": "Backend pytest file /app/backend/tests/test_iteration69_payment_entry.py covers the paid_amount_chf semantics. Requires REACT_APP_BACKEND_URL env exported and 'addopts=' override to bypass pytest-xdist. All UI flows for iteration 69 are working end-to-end. Duplicate TEST_it69 Payment student leaked in DB — main agent may wish to clean up. The only real backend gap is legacy accounting rows missing paid_at/paid_amount_chf keys — easy fix with `.setdefault()` in list_all_invoices."
+}

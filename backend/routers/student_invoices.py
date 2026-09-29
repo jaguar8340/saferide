@@ -326,6 +326,13 @@ async def list_all_invoices(
     out = []
     for inv in invoices:
         s = student_map.get(inv["student_id"]) or {}
+        # Default new fields on legacy rows so the API contract stays consistent
+        # (older documents were saved before these fields existed).
+        inv.setdefault("paid_at", "")
+        inv.setdefault("paid_amount_chf", 0.0)
+        inv.setdefault("reminder_level", 0)
+        inv.setdefault("reminder_fee_chf", 0.0)
+        inv.setdefault("last_reminder_at", "")
         out.append({
             **inv,
             "student_name": f"{s.get('first_name','')} {s.get('last_name','')}".strip(),
