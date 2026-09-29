@@ -25,6 +25,7 @@ import {
   AlertTriangle,
   X,
   Check,
+  Server,
 } from "lucide-react";
 import { toast } from "sonner";
 import { api, formatApiError } from "@/lib/api";
@@ -63,14 +64,22 @@ export default function BackupManager() {
   const download = async (kind) => {
     setDownloading(kind);
     try {
-      const isFull = kind === "full";
-      const path = isFull ? "/backup/full.zip" : "/backup/mongo";
-      const res = await api.get(path, { responseType: "blob" });
-      const type = isFull ? "application/zip" : "application/gzip";
+      let path, type, name;
       const stamp = new Date().toISOString().slice(0, 10);
-      const name = isFull
-        ? `saferide-full-backup-${stamp}.zip`
-        : `saferide-backup-${stamp}.json.gz`;
+      if (kind === "full") {
+        path = "/backup/full.zip";
+        type = "application/zip";
+        name = `saferide-full-backup-${stamp}.zip`;
+      } else if (kind === "selfhost") {
+        path = "/backup/self-host-export.zip";
+        type = "application/zip";
+        name = `saferide-self-host-${stamp}.zip`;
+      } else {
+        path = "/backup/mongo";
+        type = "application/gzip";
+        name = `saferide-backup-${stamp}.json.gz`;
+      }
+      const res = await api.get(path, { responseType: "blob" });
       const blob = new Blob([res.data], { type });
       const url = URL.createObjectURL(blob);
       const a = document.createElement("a");
@@ -80,7 +89,12 @@ export default function BackupManager() {
       a.click();
       a.remove();
       setTimeout(() => URL.revokeObjectURL(url), 1000);
-      toast.success(isFull ? "Vollständiges Backup wurde heruntergeladen" : "MongoDB-Backup wurde heruntergeladen");
+      const label = {
+        full: "Vollständiges Backup wurde heruntergeladen",
+        selfhost: "Migrations-Paket wurde heruntergeladen",
+        mongo: "MongoDB-Backup wurde heruntergeladen",
+      }[kind] || "Datei heruntergeladen";
+      toast.success(label);
     } catch (e) {
       toast.error(formatApiError(e));
     } finally {
@@ -206,6 +220,37 @@ export default function BackupManager() {
         >
           {downloading === "mongo" ? <Loader2 size={12} className="animate-spin" /> : <Download size={12} />}
           Jetzt herunterladen
+        </button>
+      </div>
+
+      {/* Self-host migration export */}
+      <div className="bg-white border border-[#e7e5e4] rounded-2xl p-5 mb-4">
+        <div className="flex items-start gap-3 mb-4">
+          <div className="w-9 h-9 rounded-2xl bg-[#0f172a] text-white flex items-center justify-center shrink-0">
+            <Server size={14} />
+          </div>
+          <div className="flex-1">
+            <div className="text-sm font-semibold text-[#0f172a] leading-tight">
+              Migrations-Paket für eigenen Server (.zip)
+            </div>
+            <div className="text-xs text-[#78716c] mt-1 leading-relaxed">
+              Enthält nur die operativen Konfigurationsdaten (Fahrkontrolle-Katalog,
+              Bewertungsskala, Strecken, Abholorte, Fahrzeuge, Öffnungszeiten,
+              Pakete, E-Mail-Vorlagen, Firmen-Einstellungen + Logo) im
+              <span className="font-mono text-[10px] bg-[#f1f5f9] px-1 py-0.5 rounded mx-0.5">mongoexport --jsonArray</span>-Format.
+              Passwörter (SMTP, IMAP, Resend) sind aus Sicherheitsgründen NICHT
+              enthalten. README mit Import-Anleitung liegt bei.
+            </div>
+          </div>
+        </div>
+        <button
+          onClick={() => download("selfhost")}
+          disabled={downloading != null}
+          data-testid="backup-download-selfhost"
+          className="inline-flex items-center gap-1.5 text-xs font-semibold tracking-widest uppercase bg-white border border-[#0f172a] text-[#0f172a] px-5 py-2.5 rounded-full hover:bg-[#0f172a] hover:text-white disabled:opacity-50"
+        >
+          {downloading === "selfhost" ? <Loader2 size={12} className="animate-spin" /> : <Server size={12} />}
+          Migrations-Paket herunterladen
         </button>
       </div>
 

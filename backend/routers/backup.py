@@ -408,3 +408,197 @@ def _guess_ctype(path: str) -> str:
     import os as _os
     ext = _os.path.splitext(path)[1].lower()
     return _CTYPE_BY_EXT.get(ext, "application/octet-stream")
+
+
+# ---------------------------------------------------------------------------
+#  Migration Export — dedicated „self-host bundle" for taking the setup to
+#  a private server. Only the operational/config data Nadine explicitly
+#  asked for + the logo, WITHOUT any secrets.
+# ---------------------------------------------------------------------------
+#
+# Each collection is written as a mongoexport-compatible JSON array so it
+# can be imported with a one-liner::
+#
+#     mongoimport --db saferide --collection fk_categories \
+#                 --jsonArray --file mongo/fk_categories.json
+#
+# `business_settings` is dumped with the three secret fields stripped out
+# so the file can be handed to a devops person without leaking creds.
+#
+SELF_HOST_COLLECTIONS = [
+    "fk_categories",              # 8 Fahrkontrolle-Kategorien
+    "fk_subitems",                # Prüfpunkte pro Kategorie
+    "rating_scale",               # Bewertungsstufen + Farben
+    "fk_routes",                  # gefahrene Strecken
+    "pickup_locations",           # Abholorte
+    "pickup_distances",           # Reisezeit-Matrix zwischen Orten
+    "vehicles",                   # Fahrzeuge (Getriebe, Kategorie, Lektionsdauern)
+    "calendar_availability",      # Öffnungszeiten + Puffer
+    "calendar_blocked_dates",     # gesperrte Tage
+    "booking_packages",           # Pakete / Preise
+    "booking_email_templates",    # E-Mail-Texte für Buchungen
+    "business_settings",          # Firmendaten, Bank, MWST, Rechnungen, Mahnungen
+]
+
+# Fields we MUST NOT export — even the migrated instance should re-create them.
+BUSINESS_SETTINGS_SECRET_FIELDS = {
+    "smtp_password",
+    "imap_password",
+    "resend_api_key",
+}
+
+
+def _strip_business_settings_secrets(doc: dict) -> dict:
+    """Return a copy of business_settings without any secret fields."""
+    return {k: v for k, v in doc.items() if k not in BUSINESS_SETTINGS_SECRET_FIELDS}
+
+
+def _readme_body(started: datetime, per_collection: dict[str, int], logo_file: str) -> str:
+    """Text explaining how to import the ZIP contents on the target server."""
+    lines = [
+        "# Safe Ride – Self-Host Migrations-Paket",
+        "",
+        f"Erstellt am **{started.strftime('%d.%m.%Y %H:%M UTC')}**.",
+        "",
+        "Dieses Archiv enthält die operativen Daten, die für einen Umzug auf",
+        "einen eigenen Server benötigt werden. **Passwörter und API-Keys**",
+        "(SMTP, IMAP, Resend) sind bewusst NICHT enthalten und müssen auf",
+        "dem Zielsystem neu eingetragen werden.",
+        "",
+        "## Inhalt",
+        "",
+        "```",
+        "manifest.json           – Meta (Zeitstempel, Zähler pro Sammlung)",
+        "README.md               – diese Datei",
+        f"logo/{logo_file}       – Firmenlogo (Rechnungen, App)" if logo_file else "logo/                   – (kein Logo hinterlegt)",
+        "mongo/*.json            – MongoDB-Dumps im jsonArray-Format",
+        "```",
+        "",
+        "## Import auf dem Zielserver",
+        "",
+        "MongoDB (Version ≥ 5.0) muss laufen. Dann pro Datei:",
+        "",
+        "```bash",
+        "for f in mongo/*.json; do",
+        '  col=$(basename "$f" .json)',
+        '  mongoimport --db saferide --collection "$col" \\',
+        '              --jsonArray --file "$f" --drop',
+        "done",
+        "```",
+        "",
+        "Das `--drop` überschreibt vorhandene Datensätze in der Ziel-Sammlung.",
+        "Lasse es weg, um bestehende Daten zu erhalten und nur zu ergänzen.",
+        "",
+        "## Sammlungen",
+        "",
+    ]
+    for name, cnt in per_collection.items():
+        lines.append(f"- **{name}** – {cnt} Datensatz{'e' if cnt != 1 else ''}")
+    lines += [
+        "",
+        "## Nach dem Import",
+        "",
+        "1. Öffne im CMS **Admin → Fahrschul-Daten** und trage neu ein:",
+        "   - SMTP-Passwort",
+        "   - IMAP-Passwort",
+        "   - Resend API Key (falls verwendet)",
+        "2. Lege das Logo auf dem neuen Server in dein Object-Storage,",
+        "   und trage die Logo-URL in `business_settings.logo_url` ein.",
+        "3. Prüfe im Buchungskalender die iCal-Feed-URLs und Passwörter.",
+        "",
+        "Viel Erfolg beim Umzug – bei Fragen melde dich bitte.",
+    ]
+    return "\n".join(lines) + "\n"
+
+
+@router.get("/self-host-export.zip")
+async def download_self_host_export(admin=Depends(get_current_admin)):
+    """Return a ZIP suitable for migrating Safe Ride to a private server.
+
+    Contains only operational config data (no user records, no invoices,
+    no lesson history) plus the business logo. Secrets are stripped from
+    business_settings.
+    """
+    started = datetime.now(timezone.utc)
+
+    # --- 1) collect all requested collections ---------------------------
+    per_collection: dict[str, int] = {}
+    dumps: dict[str, bytes] = {}
+
+    for name in SELF_HOST_COLLECTIONS:
+        docs = await db.get_collection(name).find({}, {"_id": 0}).to_list(length=None)
+        if name == "business_settings":
+            docs = [_strip_business_settings_secrets(d) for d in docs]
+        per_collection[name] = len(docs)
+        dumps[name] = json.dumps(docs, ensure_ascii=False, indent=2, default=str).encode("utf-8")
+
+    # --- 2) fetch the business logo -------------------------------------
+    logo_file = ""
+    logo_bytes: bytes | None = None
+    try:
+        bs = await db.business_settings.find_one({}, {"_id": 0, "logo_url": 1})
+        logo_url = (bs or {}).get("logo_url") or ""
+        # Three variants of logo_url are common in this project:
+        #   1. `/api/assets/logo/default`  → bundled fallback (read from disk)
+        #   2. `/api/files/<key>`          → S3 (fetch via get_object)
+        #   3. absolute https://…/saferide/logos/<name.png>
+        key = ""
+        if logo_url == "/api/assets/logo/default":
+            # Bundled default logo — read from local backend package
+            import os as _os
+            from routers.business_settings import DEFAULT_LOGO_PATH
+            try:
+                with open(DEFAULT_LOGO_PATH, "rb") as fh:
+                    logo_bytes = fh.read()
+                logo_file = _os.path.basename(DEFAULT_LOGO_PATH)
+            except OSError as e:
+                log.warning("self-host-export: bundled logo read failed: %s", e)
+        elif logo_url.startswith("/api/files/"):
+            key = logo_url[len("/api/files/"):]
+        elif "/saferide/" in logo_url:
+            key = logo_url.split("/saferide/", 1)[1]
+        if key and not logo_bytes:
+            data, _ct = get_object(key)
+            logo_file = key.split("/")[-1]
+            logo_bytes = data
+    except HTTPException as e:                             # noqa: BLE001
+        log.warning("self-host-export: logo fetch failed: %s", e.detail)
+    except Exception as e:                                  # noqa: BLE001
+        log.warning("self-host-export: unexpected logo err: %s", e)
+
+    # --- 3) build the ZIP -----------------------------------------------
+    buf = io.BytesIO()
+    manifest = {
+        "app": "saferide",
+        "kind": "self-host-migration-export",
+        "generated_at": started.isoformat(),
+        "collection_count": len(SELF_HOST_COLLECTIONS),
+        "collections": per_collection,
+        "stripped_secret_fields_on_business_settings": sorted(BUSINESS_SETTINGS_SECRET_FIELDS),
+        "logo_file": logo_file,
+    }
+    with zipfile.ZipFile(buf, "w", compression=zipfile.ZIP_DEFLATED, compresslevel=6) as z:
+        z.writestr("manifest.json", json.dumps(manifest, ensure_ascii=False, indent=2))
+        z.writestr("README.md", _readme_body(started, per_collection, logo_file))
+        for name, payload in dumps.items():
+            z.writestr(f"mongo/{name}.json", payload)
+        if logo_file and logo_bytes:
+            info = zipfile.ZipInfo(f"logo/{logo_file}")
+            info.date_time = started.timetuple()[:6]
+            info.compress_type = zipfile.ZIP_STORED       # already compressed
+            z.writestr(info, logo_bytes)
+
+    data = buf.getvalue()
+    filename = f"saferide-self-host-{started.strftime('%Y-%m-%d')}.zip"
+    return Response(
+        content=data,
+        media_type="application/zip",
+        headers={
+            "Content-Disposition": f'attachment; filename="{filename}"',
+            "X-Backup-App": "saferide",
+            "X-Backup-Kind": "self-host-migration-export",
+            "X-Backup-Generated-At": started.isoformat(),
+            "X-Backup-Zip-Bytes": str(len(data)),
+            "X-Backup-Logo": logo_file or "(none)",
+        },
+    )

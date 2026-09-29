@@ -702,3 +702,20 @@ admin@saferide.ch / SafeRide2026!  (siehe `/app/memory/test_credentials.md`)
     - Bulk-Send in `RemindersSubtab` hatte bereits ein Confirm-Modal (aus Iteration 68).
   - **PDF-Anhang war bereits implementiert** (Iteration 67, `invoice_reminders.py` L305: `build_invoice_pdf(...)` + `send_email(..., attachments=[...])`).
   - **Test-Coverage** `/app/backend/tests/test_iteration69_payment_entry.py`: paid_amount_chf auto-default + custom amount + reset + accounting/invoices contract.
+
+
+- ✅ **Iteration 70 (29.09.2026) — Migrations-Export für eigenen Server (DONE, per-curl verifiziert):**
+  - **Neuer Backend-Endpoint** `GET /api/backup/self-host-export.zip` in `/app/backend/routers/backup.py`. Streamt ein 28-KB-ZIP mit:
+    - `manifest.json` — Meta + Datensatz-Zähler + Liste der gestrippten Secret-Felder
+    - `README.md` — deutsche Import-Anleitung mit fertigem `mongoimport --jsonArray`-One-Liner für die Zielmaschine
+    - `mongo/*.json` — 12 Sammlungen im mongoexport-jsonArray-Format:
+      - `fk_categories` (8), `fk_subitems` (39), `rating_scale` (1), `fk_routes` (12)
+      - `pickup_locations` (3), `pickup_distances` (3)
+      - `vehicles` (3)
+      - `calendar_availability` (1), `calendar_blocked_dates` (1)
+      - `booking_packages` (7), `booking_email_templates` (4)
+      - `business_settings` (1) — **mit 3 Secret-Feldern gestrippt**: `smtp_password`, `imap_password`, `resend_api_key`
+    - `logo/<original-name>` — Firmenlogo als Binary (unterstützt: bundled default `/api/assets/logo/default` sowie S3-URLs `/api/files/<key>` und `.../saferide/...`)
+  - **Neuer Frontend-Button** „Migrations-Paket für eigenen Server (.zip)" im `BackupManager.jsx` (Admin → Datensicherung), mit Erklärungstext und `data-testid="backup-download-selfhost"`.
+  - **Fix in `routers/student_invoices.py`** `list_all_invoices`: setDefaults für `paid_at`, `paid_amount_chf`, `reminder_level`, `reminder_fee_chf`, `last_reminder_at` bei Legacy-Rechnungen (schema-evolution safety).
+  - **Data-Migration ausgeführt**: 6 Legacy-Invoices in Mongo mit den neuen Feldern backfilled (`paid_amount_chf=0.0`, `paid_at=""`, etc.).
