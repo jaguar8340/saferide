@@ -384,7 +384,11 @@ def build_invoice_pdf(invoice: dict, student: dict, settings: dict) -> bytes:
     # Status shows „Bezahlt am dd.mm.yyyy" if paid_at is stored, else the plain status label.
     status_label = STATUS_LABEL.get(invoice.get("status"), "—")
     if invoice.get("status") == "paid" and invoice.get("paid_at"):
-        status_label = f"Bezahlt am {_fmt_dmy(invoice.get('paid_at'))}"
+        paid_amount = float(invoice.get("paid_amount_chf") or 0)
+        if paid_amount > 0:
+            status_label = f"Bezahlt am {_fmt_dmy(invoice.get('paid_at'))} · CHF {_money(paid_amount)}"
+        else:
+            status_label = f"Bezahlt am {_fmt_dmy(invoice.get('paid_at'))}"
     meta_pair(left + 115 * mm, "Status", status_label)
 
     # ------------------------------------------------------------------

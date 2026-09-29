@@ -790,6 +790,7 @@ function ReminderModal({ student, invoice, onClose, onSent }) {
   const [daysOverdue, setDaysOverdue] = useState(0);
   const [previewing, setPreviewing] = useState(true);
   const [sending, setSendingLoc] = useState(false);
+  const [confirmSend, setConfirmSend] = useState(false);
 
   useEffect(() => {
     (async () => {
@@ -819,6 +820,11 @@ function ReminderModal({ student, invoice, onClose, onSent }) {
       toast.error("Empfänger-E-Mail fehlt");
       return;
     }
+    setConfirmSend(true);
+  };
+
+  const confirmedSend = async () => {
+    setConfirmSend(false);
     setSendingLoc(true);
     try {
       await api.post(`/students/${student.id}/invoices/${invoice.id}/reminder`, {
@@ -986,6 +992,45 @@ function ReminderModal({ student, invoice, onClose, onSent }) {
           </button>
         </div>
       </div>
+      {confirmSend && (
+        <div
+          data-testid="reminder-confirm-dialog"
+          className="fixed inset-0 z-[60] flex items-center justify-center bg-black/60 p-4"
+          onClick={() => setConfirmSend(false)}
+        >
+          <div className="bg-white rounded-2xl max-w-sm w-full p-6 shadow-2xl" onClick={(e) => e.stopPropagation()}>
+            <div className="flex items-start gap-3 mb-4">
+              <div className="w-10 h-10 rounded-full bg-[#fef3c7] text-[#b45309] flex items-center justify-center shrink-0">
+                <BellRing size={20} />
+              </div>
+              <div className="flex-1">
+                <h3 className="font-display text-xl leading-tight text-[#0f172a]">
+                  Mahnung wirklich senden?
+                </h3>
+                <p className="text-sm text-[#475569] mt-1">
+                  <strong>{level}. Mahnung</strong> für Rechnung <strong>{invoice.number}</strong> geht per E-Mail an <strong>{to}</strong>{fee > 0 && <> mit Mahngebühr <strong>CHF {Number(fee).toFixed(2)}</strong></>}. Die aktualisierte Rechnung wird als PDF angehängt.
+                </p>
+              </div>
+            </div>
+            <div className="flex items-center justify-end gap-2">
+              <button
+                onClick={() => setConfirmSend(false)}
+                data-testid="reminder-confirm-no"
+                className="text-xs font-semibold tracking-widest uppercase px-4 py-2 rounded-full text-[#475569] hover:bg-[#f1f5f9]"
+              >
+                Nein
+              </button>
+              <button
+                onClick={confirmedSend}
+                data-testid="reminder-confirm-yes"
+                className="inline-flex items-center gap-1.5 text-xs font-semibold tracking-widest uppercase bg-[#f59e0b] text-white px-5 py-2.5 rounded-full hover:opacity-90"
+              >
+                <BellRing size={12} /> Ja, senden
+              </button>
+            </div>
+          </div>
+        </div>
+      )}
     </div>
   );
 }

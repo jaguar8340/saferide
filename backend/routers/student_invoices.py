@@ -152,11 +152,21 @@ async def update_invoice(
             updates["paid_at"] = datetime.now(timezone.utc).date().isoformat()
         elif not will_be_paid and was_paid and "paid_at" not in updates:
             updates["paid_at"] = ""
+        # Auto-default the paid_amount_chf to the invoice total when
+        # flipping to paid without an explicit amount. Total = price *
+        # (1 + mwst/100) + accumulated reminder fees.
+        if will_be_paid and not was_paid and "paid_amount_chf" not in updates:
+            price = float(existing.get("price_chf") or 0)
+            mwst_rate = float(existing.get("mwst_rate") or 0)
+            fees = float(existing.get("reminder_fee_chf") or 0)
+            updates["paid_amount_chf"] = round(price * (1 + mwst_rate / 100.0) + fees, 2)
+        elif not will_be_paid and was_paid and "paid_amount_chf" not in updates:
+            updates["paid_amount_chf"] = 0.0
 
     # Invalidate the PDF archive whenever any invoice field changes –
     # simplest correctness win. Next PDF download regenerates + re-archives.
     invalidate_archive = any(
-        k not in ("status", "payment_method", "paid_at") for k in updates.keys()
+        k not in ("status", "payment_method", "paid_at", "paid_amount_chf") for k in updates.keys()
     )
     if invalidate_archive:
         updates["archive_path"] = ""

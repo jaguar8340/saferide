@@ -310,6 +310,7 @@ function InvoicesSubtab({ year, direct = false }) {
   const [loading, setLoading] = useState(true);
   const [statusFilter, setStatusFilter] = useState("");
   const [showCreate, setShowCreate] = useState(false);
+  const [paymentModal, setPaymentModal] = useState(null); // invoice being paid
   const [reloadTick, setReloadTick] = useState(0);
 
   useEffect(() => {
@@ -416,12 +417,14 @@ function InvoicesSubtab({ year, direct = false }) {
                 <tr
                   key={i.id}
                   data-testid={`accounting-invoice-row-${i.id}`}
-                  className="border-t border-[#f1f5f9] hover:bg-[#fafaf9]"
+                  onClick={() => setPaymentModal(i)}
+                  className="border-t border-[#f1f5f9] hover:bg-[#fafaf9] cursor-pointer"
+                  title="Zahlungseingang erfassen"
                 >
                   <td className="px-4 py-3 whitespace-nowrap">
                     <button
                       type="button"
-                      onClick={() => openInvoicePdf(i.student_id, i.id, i.number)}
+                      onClick={(e) => { e.stopPropagation(); openInvoicePdf(i.student_id, i.id, i.number); }}
                       data-testid={`invoice-open-pdf-${i.id}`}
                       title="PDF öffnen"
                       className="font-semibold text-[#0f172a] hover:text-[#ff5a36] inline-flex items-center gap-1.5 group"
@@ -450,7 +453,7 @@ function InvoicesSubtab({ year, direct = false }) {
                     {money(i.price_chf)}
                   </td>
                   <td className="px-4 py-3 text-center">
-                    <StatusPill status={i.status} />
+                    <StatusPill status={i.status} paidAt={i.paid_at} paidAmount={i.paid_amount_chf} />
                   </td>
                   {!direct && (
                     <td className="px-4 py-3 text-center">
@@ -474,6 +477,13 @@ function InvoicesSubtab({ year, direct = false }) {
           defaultDirect={direct}
           onClose={() => setShowCreate(false)}
           onCreated={() => { setShowCreate(false); setReloadTick((t) => t + 1); }}
+        />
+      )}
+      {paymentModal && (
+        <PaymentEntryModal
+          invoice={paymentModal}
+          onClose={() => setPaymentModal(null)}
+          onSaved={() => { setPaymentModal(null); setReloadTick((t) => t + 1); }}
         />
       )}
     </div>
@@ -723,19 +733,27 @@ const PAYMENT_LABEL = {
   twint: "Twint",
 };
 
-function StatusPill({ status }) {
+function StatusPill({ status, paidAt, paidAmount }) {
   const meta = {
     open:      { label: "Offen",     bg: "#fff7ed", text: "#c2410c" },
     paid:      { label: "Bezahlt",   bg: "#dcfce7", text: "#166534" },
     cancelled: { label: "Storniert", bg: "#f5f5f4", text: "#57534e" },
   }[status] || { label: "—", bg: "#f5f5f4", text: "#78716c" };
   return (
-    <span
-      className="inline-flex items-center gap-1 text-[10px] font-semibold tracking-widest uppercase px-2 py-0.5 rounded-full"
-      style={{ background: meta.bg, color: meta.text }}
-    >
-      {meta.label}
-    </span>
+    <div className="inline-flex flex-col items-center gap-0.5">
+      <span
+        className="inline-flex items-center gap-1 text-[10px] font-semibold tracking-widest uppercase px-2 py-0.5 rounded-full"
+        style={{ background: meta.bg, color: meta.text }}
+      >
+        {meta.label}
+      </span>
+      {status === "paid" && paidAt && (
+        <span className="text-[9px] text-[#78716c] tabular-nums">
+          {formatDMY(paidAt)}
+          {Number(paidAmount) > 0 ? ` · ${money(paidAmount)}` : ""}
+        </span>
+      )}
+    </div>
   );
 }
 
@@ -2167,6 +2185,7 @@ function QuickReminderModal({ invoice, onClose, onSent }) {
   const [to, setTo] = useState(invoice.student_email || "");
   const [previewing, setPreviewing] = useState(true);
   const [sending, setSending] = useState(false);
+  const [confirmSend, setConfirmSend] = useState(false);
 
   useEffect(() => {
     let alive = true;
@@ -2198,6 +2217,11 @@ function QuickReminderModal({ invoice, onClose, onSent }) {
       toast.error("Empfänger-E-Mail fehlt");
       return;
     }
+    setConfirmSend(true);
+  };
+
+  const confirmedSend = async () => {
+    setConfirmSend(false);
     setSending(true);
     try {
       await api.post(`/students/${invoice.student_id}/invoices/${invoice.id}/reminder`, {
@@ -2315,6 +2339,45 @@ function QuickReminderModal({ invoice, onClose, onSent }) {
           </button>
         </div>
       </div>
+      {confirmSend && (
+        <div
+          data-testid="quick-reminder-confirm-dialog"
+          className="fixed inset-0 z-[60] flex items-center justify-center bg-black/60 p-4"
+          onClick={() => setConfirmSend(false)}
+        >
+          <div className="bg-white rounded-2xl max-w-sm w-full p-6 shadow-2xl" onClick={(e) => e.stopPropagation()}>
+            <div className="flex items-start gap-3 mb-4">
+              <div className="w-10 h-10 rounded-full bg-[#fef3c7] text-[#b45309] flex items-center justify-center shrink-0">
+                <BellRing size={20} />
+              </div>
+              <div className="flex-1">
+                <h3 className="font-display text-xl leading-tight text-[#0f172a]">
+                  Mahnung wirklich senden?
+                </h3>
+                <p className="text-sm text-[#475569] mt-1">
+                  <strong>{level}. Mahnung</strong> für Rechnung <strong>{invoice.number}</strong> geht per E-Mail an <strong>{to}</strong>{fee > 0 && <> mit Mahngebühr <strong>CHF {Number(fee).toFixed(2)}</strong></>}. Die aktualisierte Rechnung wird als PDF angehängt.
+                </p>
+              </div>
+            </div>
+            <div className="flex items-center justify-end gap-2">
+              <button
+                onClick={() => setConfirmSend(false)}
+                data-testid="quick-reminder-confirm-no"
+                className="text-xs font-semibold tracking-widest uppercase px-4 py-2 rounded-full text-[#475569] hover:bg-[#f1f5f9]"
+              >
+                Nein
+              </button>
+              <button
+                onClick={confirmedSend}
+                data-testid="quick-reminder-confirm-yes"
+                className="inline-flex items-center gap-1.5 text-xs font-semibold tracking-widest uppercase bg-[#f59e0b] text-white px-5 py-2.5 rounded-full hover:opacity-90"
+              >
+                <BellRing size={12} /> Ja, senden
+              </button>
+            </div>
+          </div>
+        </div>
+      )}
     </div>
   );
 }
@@ -2379,6 +2442,198 @@ function QuickPaidModal({ invoice, onClose, onSaved }) {
             {saving ? <Loader2 size={12} className="animate-spin" /> : <Check size={12} />}
             Als bezahlt markieren
           </button>
+        </div>
+      </div>
+    </div>
+  );
+}
+
+
+// =====================================================================
+//  PaymentEntryModal — Zahlungseingang für eine Rechnung erfassen
+//  (Datum + Betrag). Öffnet sich per Zeilen-Klick in InvoicesSubtab.
+//  Auch nutzbar für bereits bezahlte Rechnungen: zeigt aktuelle Werte
+//  editierbar, plus Button zum Zurücksetzen auf „Offen".
+// =====================================================================
+function PaymentEntryModal({ invoice, onClose, onSaved }) {
+  const totalGross = useMemo(() => {
+    const price = Number(invoice.price_chf) || 0;
+    const mwst = Number(invoice.mwst_rate) || 0;
+    const fees = Number(invoice.reminder_fee_chf) || 0;
+    return Math.round((price * (1 + mwst / 100) + fees) * 100) / 100;
+  }, [invoice]);
+
+  const alreadyPaid = invoice.status === "paid";
+  const [date, setDate] = useState(
+    alreadyPaid && invoice.paid_at
+      ? invoice.paid_at.slice(0, 10)
+      : new Date().toISOString().slice(0, 10),
+  );
+  const [amount, setAmount] = useState(
+    alreadyPaid && Number(invoice.paid_amount_chf) > 0
+      ? Number(invoice.paid_amount_chf)
+      : totalGross,
+  );
+  const [saving, setSaving] = useState(false);
+
+  const diff = Math.round((amount - totalGross) * 100) / 100;
+
+  const save = async () => {
+    if (!date) {
+      toast.error("Bitte Datum eingeben");
+      return;
+    }
+    if (amount == null || Number.isNaN(Number(amount)) || Number(amount) < 0) {
+      toast.error("Bitte gültigen Betrag eingeben");
+      return;
+    }
+    setSaving(true);
+    try {
+      await api.patch(`/students/${invoice.student_id}/invoices/${invoice.id}`, {
+        status: "paid",
+        paid_at: date,
+        paid_amount_chf: Number(amount),
+      });
+      toast.success(`Zahlung erfasst: ${money(amount)} am ${formatDMY(date)}`);
+      onSaved?.();
+    } catch (e) {
+      toast.error(formatApiError(e));
+    } finally {
+      setSaving(false);
+    }
+  };
+
+  const reopen = async () => {
+    setSaving(true);
+    try {
+      await api.patch(`/students/${invoice.student_id}/invoices/${invoice.id}`, {
+        status: "open",
+      });
+      toast.success("Rechnung als offen zurückgesetzt");
+      onSaved?.();
+    } catch (e) {
+      toast.error(formatApiError(e));
+    } finally {
+      setSaving(false);
+    }
+  };
+
+  return (
+    <div
+      data-testid="payment-entry-modal"
+      className="fixed inset-0 z-50 flex items-center justify-center bg-black/50 p-4"
+      onClick={onClose}
+    >
+      <div className="bg-white rounded-2xl max-w-md w-full p-6 shadow-2xl" onClick={(e) => e.stopPropagation()}>
+        <div className="flex items-start gap-3 mb-5">
+          <div className="w-10 h-10 rounded-full bg-[#dcfce7] text-[#15803d] flex items-center justify-center shrink-0">
+            <Check size={20} />
+          </div>
+          <div className="flex-1 min-w-0">
+            <h3 className="font-display text-xl leading-tight text-[#0f172a]">
+              Zahlungseingang erfassen
+            </h3>
+            <p className="text-sm text-[#475569] mt-1">
+              <strong>{invoice.number}</strong> · {invoice.student_name || "—"}
+            </p>
+            <p className="text-xs text-[#78716c] mt-0.5">
+              Rechnungsbetrag: <strong className="text-[#0f172a]">{money(totalGross)}</strong>
+              {invoice.reminder_fee_chf > 0 && (
+                <span className="ml-1 text-[#b45309]">
+                  (inkl. CHF {Number(invoice.reminder_fee_chf).toFixed(2)} Mahngebühr)
+                </span>
+              )}
+            </p>
+          </div>
+          <button onClick={onClose} className="text-[#94a3b8] hover:text-[#0f172a] p-1">
+            <X size={18} />
+          </button>
+        </div>
+
+        {alreadyPaid && (
+          <div className="bg-[#dcfce7] border border-[#86efac] rounded-xl p-3 text-xs text-[#166534] mb-4">
+            Diese Rechnung ist bereits als bezahlt markiert. Du kannst Datum oder Betrag korrigieren
+            oder die Rechnung wieder auf „Offen" setzen.
+          </div>
+        )}
+
+        <div className="space-y-3 mb-5">
+          <div>
+            <label className="text-[10px] font-semibold tracking-widest uppercase text-[#475569] block mb-1">
+              Bezahlt am
+            </label>
+            <input
+              type="date"
+              value={date}
+              onChange={(e) => setDate(e.target.value)}
+              data-testid="payment-date"
+              className="w-full text-sm bg-[#fbf9f6] border border-[#e2e8f0] rounded-lg px-3 py-2 focus:outline-none focus:border-[#ff5a36]"
+            />
+          </div>
+          <div>
+            <label className="text-[10px] font-semibold tracking-widest uppercase text-[#475569] block mb-1">
+              Betrag (CHF)
+            </label>
+            <div className="relative">
+              <input
+                type="number"
+                step="0.05"
+                min="0"
+                value={amount}
+                onChange={(e) => setAmount(e.target.value === "" ? "" : parseFloat(e.target.value))}
+                data-testid="payment-amount"
+                className="w-full text-sm bg-[#fbf9f6] border border-[#e2e8f0] rounded-lg px-3 py-2 pr-16 focus:outline-none focus:border-[#ff5a36] tabular-nums"
+              />
+              <button
+                type="button"
+                onClick={() => setAmount(totalGross)}
+                data-testid="payment-amount-full"
+                className="absolute right-2 top-1/2 -translate-y-1/2 text-[10px] font-semibold tracking-widest uppercase text-[#78716c] hover:text-[#ff5a36] px-2 py-0.5"
+                title="Vollen Rechnungsbetrag übernehmen"
+              >
+                Voll
+              </button>
+            </div>
+            {diff !== 0 && (
+              <p className={`text-[11px] mt-1 ${diff < 0 ? "text-[#c2410c]" : "text-[#166534]"}`}>
+                {diff < 0
+                  ? `Unterzahlung: ${money(Math.abs(diff))} weniger als Rechnungsbetrag`
+                  : `Überzahlung: ${money(diff)} mehr als Rechnungsbetrag`}
+              </p>
+            )}
+          </div>
+        </div>
+
+        <div className="flex items-center justify-between flex-wrap gap-2">
+          {alreadyPaid ? (
+            <button
+              onClick={reopen}
+              disabled={saving}
+              data-testid="payment-reopen"
+              className="text-[10px] font-semibold tracking-widest uppercase text-[#c2410c] hover:bg-[#fff7ed] px-3 py-2 rounded-full disabled:opacity-50"
+            >
+              ↩ Wieder auf „Offen" setzen
+            </button>
+          ) : (
+            <span />
+          )}
+          <div className="flex items-center gap-2 ml-auto">
+            <button
+              onClick={onClose}
+              className="text-xs font-semibold tracking-widest uppercase px-4 py-2 rounded-full text-[#475569] hover:bg-[#f1f5f9]"
+            >
+              Abbrechen
+            </button>
+            <button
+              onClick={save}
+              disabled={saving}
+              data-testid="payment-save"
+              className="inline-flex items-center gap-1.5 text-xs font-semibold tracking-widest uppercase bg-[#16a34a] text-white px-5 py-2.5 rounded-full hover:opacity-90 disabled:opacity-50"
+            >
+              {saving ? <Loader2 size={12} className="animate-spin" /> : <Check size={12} />}
+              {alreadyPaid ? "Speichern" : "Als bezahlt markieren"}
+            </button>
+          </div>
         </div>
       </div>
     </div>

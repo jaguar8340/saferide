@@ -406,6 +406,7 @@ class StudentInvoice(StudentInvoiceCreate):
     # Payment tracking — when status flips to "paid" we stamp this ISO date.
     # Nullable string (default "") because legacy invoices don't have it.
     paid_at: str = Field(default="", max_length=40)         # ISO date when payment was received
+    paid_amount_chf: float = Field(default=0.0, ge=0)       # Amount actually received (defaults to total on auto-stamp)
     # Dunning / Mahnwesen — count of reminders sent (0,1,2,3), last reminder ISO
     # timestamp and cumulative reminder fees (added to price on the PDF).
     reminder_level: int = Field(default=0, ge=0, le=3)      # 0=no reminder yet, 1..3 = Mahnstufe
@@ -426,6 +427,7 @@ class StudentInvoicePatch(BaseModel):
     storno_note: Optional[str] = None
     date: Optional[str] = None                              # invoice date (rarely edited)
     paid_at: Optional[str] = None                           # ISO date the payment was received
+    paid_amount_chf: Optional[float] = None                 # Amount actually received
 
 
 # ---------- Student documents ----------
