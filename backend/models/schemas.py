@@ -205,7 +205,10 @@ class StudentCreate(BaseModel):
     notes: str = Field(default="", max_length=4000)
     company: str = Field(default="", max_length=200)          # Firma (z. B. wenn Firmen-Rechnung gewünscht)
     # Region-Gruppierung für die Schüler-Übersicht (Tabs).
-    # Erlaubte Werte: "gr" (Graubünden), "sz_zh" (Schwyz/Zürich), "other" (Übrige).
+    # Erlaubte Werte: "zh" (Zürich), "sg" (St. Gallen), "sz" (Schwyz),
+    # "gr" (Graubünden), "other" (Übrige). Leer / unbekannt wird im UI
+    # auf "Übrige" gemappt. Legacy-Wert "sz_zh" wird im Frontend auf
+    # "sz" transparent remapped.
     # Leer ("") = noch nicht zugewiesen → landet unter "Übrige".
     region: str = Field(default="", max_length=20)
     # Archiv-Flag: TRUE = Schüler:in hat die Prüfung bestanden und wurde

@@ -44,18 +44,32 @@ const EMPTY_FORM = {
 
 /** Kanton-Gruppierung für die Tab-Navigation. */
 const REGION_TABS = [
-  { key: "gr",     label: "Graubünden",     match: "gr" },
-  { key: "sz_zh",  label: "Schwyz / Zürich", match: "sz_zh" },
-  { key: "other",  label: "Übrige",          match: "other" },
-  { key: "done",   label: "Fertige",         match: "done" },
+  { key: "zh",     label: "Zürich",      match: "zh" },
+  { key: "sg",     label: "St. Gallen",  match: "sg" },
+  { key: "sz",     label: "Schwyz",      match: "sz" },
+  { key: "gr",     label: "Graubünden",  match: "gr" },
+  { key: "other",  label: "Übrige",      match: "other" },
+  { key: "done",   label: "Fertige",     match: "done" },
 ];
 
 const REGION_OPTIONS = [
   { value: "",       label: "— nicht zugewiesen" },
+  { value: "zh",     label: "Zürich (ZH)" },
+  { value: "sg",     label: "St. Gallen (SG)" },
+  { value: "sz",     label: "Schwyz (SZ)" },
   { value: "gr",     label: "Graubünden (GR)" },
-  { value: "sz_zh",  label: "Schwyz / Zürich (SZ · ZH)" },
   { value: "other",  label: "Übrige" },
 ];
+
+/** Legacy-Werte, die bei existierenden Schülern noch im DB-Feld `region`
+ *  stehen können (z. B. "sz_zh"), werden transparent auf die neuen Buckets
+ *  gemappt — der Fahrlehrer muss nichts manuell migrieren. */
+const LEGACY_REGION_MAP = {
+  sz_zh: "sz",       // alte Kombi "Schwyz/Zürich" wird auf Schwyz gelegt;
+                     // bei Bedarf kann der Admin einzelne Schüler auf ZH umstellen.
+};
+
+const VALID_REGIONS = new Set(REGION_TABS.map((t) => t.key));
 
 export default function StudentsManager() {
   const [items, setItems] = useState(null);
@@ -65,8 +79,12 @@ export default function StudentsManager() {
   const [query, setQuery] = useState("");
   const [duplicateWarning, setDuplicateWarning] = useState(null);   // { matches: [...], form: {...} }
   const [activeTab, setActiveTab] = useState(() => {
-    if (typeof window === "undefined") return "gr";
-    return window.localStorage.getItem("admin.students.region_tab") || "gr";
+    if (typeof window === "undefined") return "zh";
+    const stored = window.localStorage.getItem("admin.students.region_tab") || "zh";
+    // Legacy localStorage value from the pre-Iter72 version ("sz_zh") would
+    // leave the user staring at an empty tab — remap it transparently.
+    if (stored === "sz_zh") return "sz";
+    return stored;
   });
 
   useEffect(() => {
@@ -185,12 +203,14 @@ export default function StudentsManager() {
 
   // Region-Bucket-Berechnung für jeden Schüler:
   //  – archived === true  → landet IMMER im "Fertige"-Tab (unabhängig von Region)
-  //  – wenn `region` gesetzt ist ("gr" / "sz_zh" / "other")  → respektieren
-  //  – leerer / unbekannter Wert                             → "Übrige"
+  //  – `region` auf einen der aktuellen Keys  → respektieren
+  //  – Legacy-Keys (z. B. "sz_zh")           → via LEGACY_REGION_MAP mappen
+  //  – alles andere / leer                   → "Übrige"
   const bucketOf = (s) => {
     if (s.archived === true) return "done";
-    const r = (s.region || "").trim().toLowerCase();
-    if (r === "gr" || r === "sz_zh" || r === "other") return r;
+    const raw = (s.region || "").trim().toLowerCase();
+    const r = LEGACY_REGION_MAP[raw] || raw;
+    if (VALID_REGIONS.has(r)) return r;
     return "other";
   };
   const countsPerTab = REGION_TABS.reduce((acc, t) => {
@@ -381,7 +401,7 @@ export default function StudentsManager() {
 
       {/* Region tabs – filter students by their assigned region */}
       <div
-        className="mb-5 flex items-center gap-1 border-b border-[#e7e5e4]"
+        className="mb-5 flex items-center gap-1 border-b border-[#e7e5e4] overflow-x-auto no-scrollbar"
         data-testid="admin-students-region-tabs"
       >
         {REGION_TABS.map((t) => {
@@ -393,7 +413,7 @@ export default function StudentsManager() {
               type="button"
               onClick={() => setActiveTab(t.key)}
               data-testid={`admin-students-region-tab-${t.key}`}
-              className={`relative -mb-px px-4 py-2.5 text-xs font-semibold tracking-widest uppercase transition-colors ${
+              className={`relative -mb-px px-3 md:px-4 py-2.5 text-xs font-semibold tracking-widest uppercase transition-colors shrink-0 whitespace-nowrap ${
                 active
                   ? "text-[#0f172a] border-b-2 border-[#ff5a36]"
                   : "text-[#78716c] hover:text-[#0f172a]"

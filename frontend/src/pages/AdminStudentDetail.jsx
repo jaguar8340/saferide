@@ -421,8 +421,10 @@ function OverviewTab({ student, onSave, onRefresh }) {
             className="w-full text-sm bg-[#fbf9f6] border border-[#e2e8f0] rounded-xl px-3 py-2 focus:outline-none focus:border-[#ff5a36]"
           >
             <option value="">— nicht zugewiesen (Übrige)</option>
+            <option value="zh">Zürich (ZH)</option>
+            <option value="sg">St. Gallen (SG)</option>
+            <option value="sz">Schwyz (SZ)</option>
             <option value="gr">Graubünden (GR)</option>
-            <option value="sz_zh">Schwyz / Zürich (SZ · ZH)</option>
             <option value="other">Übrige</option>
           </select>
         </div>

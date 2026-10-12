@@ -742,3 +742,14 @@ admin@saferide.ch / SafeRide2026!  (siehe `/app/memory/test_credentials.md`)
     - **Rechnungs-Formular** (`InvoicesTab.jsx`): bei `student.lesson_credit_balance>0` erscheint grüne Chip-Row mit „Keine · 1 Lektion · 2 Lektionen · 3 Lektionen" (Quick-Toggles, `data-testid="invoice-new-abo-{0..3}"`). Buttons für n > Saldo sind disabled. Nach Rechnungserstellung wird `onStudentChanged()` → `load()` getriggert, damit Panel + Badge sich sofort aktualisieren.
   - **Portal-Frontend** (`PortalDashboard.jsx`): bei `student.lesson_credit_balance>0` prominenter Gradient-Banner oben vor den KPIs mit grossem Guthaben-Zähler + Ticket-Icon + Hinweis „Deine Lektionen werden bei jeder Fahrstunde automatisch verrechnet" (`data-testid="portal-abo-banner"`, `data-testid="portal-abo-balance"`).
   - **Test-Coverage** `/app/backend/tests/test_iteration71_abo_credit.py` (9 Tests): student patch persist, Rechnung mit abo_deduct_count=2 → applied=2 + balance-3, requested>balance → applied=balance, abo_deduct_count=0 → no-op, is_direct ignoriert, Portal-Dashboard liefert field, negative balance 422, legacy-safe cast, concurrent-create non-negative guarantee.
+
+
+- ✅ **Iteration 72 (29.09.2026) — Kanton-Tabs für Schülerliste erweitert (DONE):**
+  - **Alte Tabs** waren: Graubünden, Schwyz/Zürich, Übrige, Fertige.
+  - **Neue Tabs**: Zürich · St. Gallen · Schwyz · Graubünden · Übrige · Fertige (passend zu den auf der Marketing-Startseite genannten Kantonen „ZH · SZ · SG · GR").
+  - **Dateien geändert**:
+    - `/app/frontend/src/components/admin/students/StudentsManager.jsx`: `REGION_TABS` + `REGION_OPTIONS` neu geordnet, Default-Tab = `zh`, `LEGACY_REGION_MAP` mappt vorhandene `sz_zh`-Einträge transparent auf `sz` (Schwyz), auch der im localStorage gespeicherte Tab-Zustand. Tab-Container mit `overflow-x-auto` + `whitespace-nowrap` für Mobile.
+    - `/app/frontend/src/pages/AdminStudentDetail.jsx`: Region-Select-Dropdown im Stammdaten-Edit hat jetzt die 4 Kanton-Optionen (ZH/SG/SZ/GR) + „Übrige".
+    - `/app/backend/models/schemas.py`: Kommentar für das `Student.region`-Feld aktualisiert.
+  - **Legacy-sicher**: Schüler mit altem `region="sz_zh"` werden automatisch in den Schwyz-Tab einsortiert, OHNE dass die DB migriert werden muss. Der Fahrlehrer kann einzelne Schüler per Dropdown manuell auf Zürich umstellen.
+  - **Mobile-UX**: 6 Tabs scrollen horizontal statt zu wrappen (bleibt sauber).
