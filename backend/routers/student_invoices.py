@@ -98,21 +98,55 @@ async def create_invoice(
         settings.get("invoice_prefix") or "RE", now.year
     )
 
+    # -------- Abo deduction --------
+    #  * `payload.abo_deduct_count` is what the admin selected in the UI (0..3).
+    #  * Only applied for normal invoices (is_direct=False) and only up to
+    #    the current balance (we never go negative).
+    #  * The amount actually deducted + the resulting balance are persisted
+    #    on the invoice so the PDF „Mit Abo bezahlt — verbleibend: N
+    #    Lektionen" stays truthful even if the balance later changes.
+    student_doc = await db.students.find_one(
+        {"id": student_id}, {"_id": 0, "lesson_credit_balance": 1}
+    )
+    current_balance = int((student_doc or {}).get("lesson_credit_balance") or 0)
+    requested = int(payload.abo_deduct_count or 0)
+    abo_applied = 0
+    if requested > 0 and not payload.is_direct and current_balance > 0:
+        abo_applied = min(requested, current_balance)
+        new_balance = current_balance - abo_applied
+        await db.students.update_one(
+            {"id": student_id},
+            {"$set": {"lesson_credit_balance": new_balance}},
+        )
+    else:
+        new_balance = current_balance
+
     invoice = StudentInvoice(
         student_id=student_id,
         number=number,
         date=now.date().isoformat(),
         mwst_rate=float(settings.get("mwst_rate") or 0.0),
         created_by=admin.get("email", ""),
+        abo_applied=abo_applied,
+        abo_balance_after=new_balance,
         **payload.model_dump(),
     )
     await db.student_invoices.insert_one(invoice.model_dump())
     await log_activity(
         student_id,
         "invoice.create",
-        f"Rechnung {number} erstellt (CHF {invoice.price_chf:.2f})",
+        f"Rechnung {number} erstellt (CHF {invoice.price_chf:.2f})" + (
+            f" · {abo_applied} Lektion{'' if abo_applied == 1 else 'en'} vom Abo abgezogen (verbleibend: {new_balance})"
+            if abo_applied > 0 else ""
+        ),
         actor=admin.get("email"),
-        meta={"invoice_id": invoice.id, "amount": invoice.price_chf, "number": number},
+        meta={
+            "invoice_id": invoice.id,
+            "amount": invoice.price_chf,
+            "number": number,
+            "abo_applied": abo_applied,
+            "abo_balance_after": new_balance,
+        },
     )
     return invoice
 

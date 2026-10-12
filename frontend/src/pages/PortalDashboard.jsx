@@ -104,6 +104,34 @@ export default function PortalDashboard() {
         </div>
       ) : (
         <div className="max-w-5xl mx-auto p-4 md:p-6 space-y-5">
+          {/* Abo balance highlight — only when the student has an active abo */}
+          {Number(data.student?.lesson_credit_balance || 0) > 0 && (
+            <section
+              data-testid="portal-abo-banner"
+              className="bg-gradient-to-r from-[#dcfce7] to-[#bbf7d0] border border-[#86efac] rounded-2xl p-4 md:p-5 flex items-center gap-4"
+            >
+              <div className="w-12 h-12 md:w-14 md:h-14 rounded-2xl bg-white/70 flex items-center justify-center shrink-0">
+                <Ticket size={22} className="text-[#166534]" strokeWidth={2.2} />
+              </div>
+              <div className="flex-1 min-w-0">
+                <div className="text-[10px] font-semibold tracking-widest uppercase text-[#166534]/70">
+                  Dein Aboguthaben
+                </div>
+                <div className="flex items-baseline gap-2 mt-0.5">
+                  <span className="font-display text-3xl md:text-4xl leading-none tabular-nums text-[#166534]" data-testid="portal-abo-balance">
+                    {data.student.lesson_credit_balance}
+                  </span>
+                  <span className="text-sm text-[#166534]/80">
+                    {data.student.lesson_credit_balance === 1 ? "Lektion verbleibend" : "Lektionen verbleibend"}
+                  </span>
+                </div>
+                <p className="text-[11px] text-[#166534]/70 mt-1">
+                  Deine Lektionen werden bei jeder Fahrstunde automatisch verrechnet.
+                </p>
+              </div>
+            </section>
+          )}
+
           {/* KPIs */}
           <section className="grid grid-cols-2 lg:grid-cols-4 gap-3 md:gap-4" data-testid="portal-kpis">
             <KpiCard

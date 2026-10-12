@@ -217,6 +217,10 @@ class StudentCreate(BaseModel):
     guardian_name: str = Field(default="", max_length=200)
     guardian_email: str = Field(default="", max_length=200)
     archived: bool = False
+    # Lesson-abo balance: how many prepaid lessons are still available.
+    # Admin can top-up by editing this field; each new lesson invoice can
+    # deduct up to 3 lessons (per the UI selector). 0 = kein Abo.
+    lesson_credit_balance: int = Field(default=0, ge=0, le=999)
 
 
 class Student(StudentCreate):
@@ -271,6 +275,7 @@ class StudentPatch(BaseModel):
     guardian_name: Optional[str] = None
     guardian_email: Optional[str] = None
     archived: Optional[bool] = None
+    lesson_credit_balance: Optional[int] = None
 
 
 # ---------- Fahrkontrolle master data (categories, sub-items, routes) ----------
@@ -390,6 +395,11 @@ class StudentInvoiceCreate(BaseModel):
     status: str = Field(default="open", max_length=20)
     is_direct: bool = False                                 # DIREKT-Rechnung: nicht in Standard-Buchhaltung/Erfolgsrechnung
     storno_note: str = Field(default="", max_length=500)    # Optionale Notiz, warum die Rechnung storniert wurde
+    # Abo deduction — wenn der Fahrlehrer bei der Lektion „Abo-Lektionen"
+    # auf > 0 setzt, wird dieser Wert vom lesson_credit_balance des
+    # Schülers abgezogen (sofern das Guthaben ausreicht). 0 = keine
+    # Abo-Belastung (normale Rechnung).
+    abo_deduct_count: int = Field(default=0, ge=0, le=10)
 
 
 class StudentInvoice(StudentInvoiceCreate):
@@ -412,6 +422,11 @@ class StudentInvoice(StudentInvoiceCreate):
     reminder_level: int = Field(default=0, ge=0, le=3)      # 0=no reminder yet, 1..3 = Mahnstufe
     last_reminder_at: str = Field(default="", max_length=40)  # ISO timestamp of last reminder mail
     reminder_fee_chf: float = Field(default=0.0, ge=0, le=10_000)  # cumulative Mahngebühren
+    # Abo snapshot — captured AT the moment the invoice is created so the
+    # PDF („Mit Abo bezahlt — verbleibend: X Lektionen") stays correct
+    # even if the balance changes later.
+    abo_applied: int = Field(default=0, ge=0)               # how many abo lessons were actually consumed (<=abo_deduct_count)
+    abo_balance_after: int = Field(default=0, ge=0)         # student.lesson_credit_balance AFTER this invoice was created
 
 
 class StudentInvoicePatch(BaseModel):

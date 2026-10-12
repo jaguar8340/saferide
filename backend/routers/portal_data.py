@@ -119,6 +119,7 @@ async def dashboard(student=Depends(get_current_student)) -> dict:
             "first_name": student.get("first_name", ""),
             "last_name": student.get("last_name", ""),
             "email": student.get("email", ""),
+            "lesson_credit_balance": int(student.get("lesson_credit_balance") or 0),
         },
         "lessons": {
             "count": total_lessons,

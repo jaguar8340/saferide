@@ -29,6 +29,7 @@ import {
   ShieldAlert,
   CheckCircle2,
   RotateCcw,
+  Ticket,
 } from "lucide-react";
 import { toast } from "sonner";
 import { api, formatApiError } from "@/lib/api";
@@ -227,6 +228,25 @@ export default function AdminStudentDetail() {
                 }
                 return null;
               })()}
+              {(() => {
+                const bal = Number(student.lesson_credit_balance || 0);
+                if (bal <= 0) return null;
+                const tone =
+                  bal >= 3
+                    ? "bg-[#dcfce7] text-[#166534] border-[#bbf7d0]"
+                    : bal >= 1
+                    ? "bg-[#fef3c7] text-[#92400e] border-[#fde68a]"
+                    : "bg-[#fef2f2] text-[#991b1b] border-[#fecaca]";
+                return (
+                  <span
+                    data-testid="student-abo-badge"
+                    title={`Aboguthaben: ${bal} ${bal === 1 ? "Lektion" : "Lektionen"}`}
+                    className={`inline-flex items-center gap-1 text-[10px] font-semibold tracking-widest uppercase ${tone} border px-2 py-0.5 rounded-full whitespace-nowrap`}
+                  >
+                    <Ticket size={10} strokeWidth={2.4} /> Abo · {bal} {bal === 1 ? "Lektion" : "Lektionen"}
+                  </span>
+                );
+              })()}
             </div>
             <div className="text-xs text-[#78716c] truncate">
               {[
@@ -303,7 +323,7 @@ export default function AdminStudentDetail() {
       <main className="p-4 md:p-8 max-w-7xl mx-auto">
         {tab === "overview" && <OverviewTab student={student} onSave={saveField} onRefresh={load} />}
         {tab === "lessons" && <LessonsTab student={student} />}
-        {tab === "invoices" && <InvoicesTab student={student} />}
+        {tab === "invoices" && <InvoicesTab student={student} onStudentChanged={load} />}
         {tab === "activities" && <ActivitiesTab student={student} />}
         {tab === "documents" && <DocumentsTab student={student} />}
         {tab === "fahrkontrolle" && <FahrkontrolleTab student={student} />}
@@ -370,6 +390,8 @@ function OverviewTab({ student, onSave, onRefresh }) {
           accent="muted"
         />
       </div>
+
+      <AboCreditPanel student={student} onSave={onSave} />
 
       <div className="bg-white border border-[#e7e5e4] rounded-2xl p-5 md:p-6 grid grid-cols-1 md:grid-cols-2 gap-4">
         <EditField label="Vorname"           value={student.first_name}    onSave={(v) => onSave("first_name", v)} />
@@ -744,3 +766,160 @@ function InviteStudentButton({ student, onRefresh }) {
     </div>
   );
 }
+
+/* -------------------------------------------------------------------------- */
+/*  AboCreditPanel — prominent Lesson-Abo balance editor on the Übersicht tab  */
+/* -------------------------------------------------------------------------- */
+function AboCreditPanel({ student, onSave }) {
+  const current = Number(student.lesson_credit_balance || 0);
+  const [editing, setEditing] = useState(false);
+  const [draft, setDraft] = useState(String(current));
+  const [saving, setSaving] = useState(false);
+
+  useEffect(() => {
+    // Keep local draft in sync when student doc refreshes.
+    if (!editing) setDraft(String(current));
+  }, [current, editing]);
+
+  const commit = async () => {
+    const n = Math.max(0, Math.min(999, parseInt(draft, 10) || 0));
+    if (n === current) {
+      setEditing(false);
+      return;
+    }
+    setSaving(true);
+    try {
+      await onSave("lesson_credit_balance", n);
+      setEditing(false);
+    } finally {
+      setSaving(false);
+    }
+  };
+
+  const adjust = async (delta) => {
+    const n = Math.max(0, Math.min(999, current + delta));
+    if (n === current) return;
+    setSaving(true);
+    try {
+      await onSave("lesson_credit_balance", n);
+    } finally {
+      setSaving(false);
+    }
+  };
+
+  const tone =
+    current >= 3
+      ? "from-[#dcfce7] to-[#bbf7d0] border-[#86efac] text-[#166534]"
+      : current >= 1
+      ? "from-[#fef3c7] to-[#fde68a] border-[#fcd34d] text-[#92400e]"
+      : "from-[#f1f5f9] to-[#e2e8f0] border-[#cbd5e1] text-[#475569]";
+
+  return (
+    <div
+      data-testid="abo-credit-panel"
+      className={`bg-gradient-to-br ${tone} border-2 rounded-2xl p-5 md:p-6`}
+    >
+      <div className="flex items-center justify-between gap-4 flex-wrap">
+        <div className="flex items-center gap-3">
+          <div className="w-11 h-11 rounded-2xl bg-white/60 flex items-center justify-center shrink-0">
+            <Ticket size={20} strokeWidth={2.2} />
+          </div>
+          <div>
+            <div className="text-[10px] font-semibold tracking-widest uppercase opacity-70">
+              Aboguthaben
+            </div>
+            {editing ? (
+              <div className="flex items-center gap-2 mt-1">
+                <input
+                  type="number"
+                  min="0"
+                  max="999"
+                  value={draft}
+                  onChange={(e) => setDraft(e.target.value)}
+                  onKeyDown={(e) => {
+                    if (e.key === "Enter") commit();
+                    if (e.key === "Escape") { setEditing(false); setDraft(String(current)); }
+                  }}
+                  autoFocus
+                  data-testid="abo-credit-input"
+                  className="font-display text-4xl leading-none tabular-nums bg-white/80 border border-white rounded-lg px-3 py-1 w-28 focus:outline-none"
+                />
+                <button
+                  onClick={commit}
+                  disabled={saving}
+                  data-testid="abo-credit-save"
+                  className="inline-flex items-center gap-1 text-[10px] font-semibold tracking-widest uppercase bg-[#0f172a] text-white px-3 py-1.5 rounded-full hover:opacity-90 disabled:opacity-50"
+                >
+                  {saving ? <Loader2 size={11} className="animate-spin" /> : <Check size={11} />}
+                  Speichern
+                </button>
+                <button
+                  onClick={() => { setEditing(false); setDraft(String(current)); }}
+                  className="text-[10px] font-semibold tracking-widest uppercase text-current opacity-70 hover:opacity-100 px-2"
+                >
+                  Abbr.
+                </button>
+              </div>
+            ) : (
+              <div className="flex items-baseline gap-2 mt-0.5">
+                <span className="font-display text-5xl leading-none tabular-nums" data-testid="abo-credit-value">
+                  {current}
+                </span>
+                <span className="text-sm opacity-80">
+                  {current === 1 ? "Lektion" : "Lektionen"}
+                </span>
+              </div>
+            )}
+            <div className="text-[11px] opacity-70 mt-1 max-w-md">
+              {current === 0
+                ? "Kein Abo aktiv — bei neuen Rechnungen wird kein Guthaben abgezogen."
+                : "Bei jeder Lektions-Rechnung kannst du 0 – 3 Lektionen vom Abo abziehen."}
+            </div>
+          </div>
+        </div>
+        {!editing && (
+          <div className="flex items-center gap-1.5 flex-wrap">
+            <button
+              onClick={() => adjust(-1)}
+              disabled={saving || current <= 0}
+              data-testid="abo-credit-minus"
+              title="Eine Lektion abziehen (manuelle Korrektur)"
+              className="w-9 h-9 rounded-full bg-white/70 border border-white flex items-center justify-center hover:bg-white disabled:opacity-30 disabled:cursor-not-allowed"
+            >
+              <span className="text-xl leading-none">−</span>
+            </button>
+            <button
+              onClick={() => adjust(+1)}
+              disabled={saving}
+              data-testid="abo-credit-plus"
+              title="Eine Lektion gutschreiben (manuelle Korrektur)"
+              className="w-9 h-9 rounded-full bg-white/70 border border-white flex items-center justify-center hover:bg-white disabled:opacity-30"
+            >
+              <span className="text-xl leading-none">+</span>
+            </button>
+            <button
+              onClick={() => { setDraft(String(current)); setEditing(true); }}
+              data-testid="abo-credit-edit"
+              className="inline-flex items-center gap-1 text-[10px] font-semibold tracking-widest uppercase bg-white/80 border border-white px-3 py-2 rounded-full hover:bg-white"
+            >
+              Setzen …
+            </button>
+            {[5, 10, 20].map((n) => (
+              <button
+                key={n}
+                onClick={() => adjust(n)}
+                disabled={saving}
+                data-testid={`abo-credit-add-${n}`}
+                title={`${n} Lektionen gutschreiben`}
+                className="text-[10px] font-semibold tracking-widest uppercase bg-white/60 border border-white px-2.5 py-1.5 rounded-full hover:bg-white disabled:opacity-30"
+              >
+                +{n}
+              </button>
+            ))}
+          </div>
+        )}
+      </div>
+    </div>
+  );
+}
+

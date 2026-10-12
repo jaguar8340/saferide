@@ -526,6 +526,24 @@ def build_invoice_pdf(invoice: dict, student: dict, settings: dict) -> bytes:
     payment_line = f"Zahlungsweise: {PAYMENT_LABEL.get(invoice.get('payment_method'), '—')}"
     c.drawString(left, close_y, payment_line)
 
+    # Abo-Hinweis – wird nur gedruckt, wenn tatsächlich Lektionen vom Abo
+    # abgezogen wurden (abo_applied > 0). Beispiel:
+    #   „Mit Abo bezahlt: 1 Lektion · verbleibendes Guthaben: 7 Lektionen"
+    abo_applied = int(invoice.get("abo_applied") or 0)
+    if abo_applied > 0:
+        after = int(invoice.get("abo_balance_after") or 0)
+        c.setFillColor(colors.HexColor("#166534"))
+        c.setFont("Helvetica-Bold", 9.5)
+        unit_a = "Lektion" if abo_applied == 1 else "Lektionen"
+        unit_b = "Lektion" if after == 1 else "Lektionen"
+        c.drawString(
+            left,
+            close_y - 6 * mm,
+            f"Mit Abo bezahlt: {abo_applied} {unit_a}  ·  verbleibendes Guthaben: {after} {unit_b}",
+        )
+        close_y -= 6 * mm  # push footer_note / signature down below this line
+        c.setFillColor(INK)
+
     footer_note = settings.get("invoice_footer_note") or ""
     if footer_note:
         c.setFillColor(MUTED)

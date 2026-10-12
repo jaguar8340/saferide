@@ -46,7 +46,7 @@ const money = (n) =>
 
 const backendBase = (process.env.REACT_APP_BACKEND_URL || "").replace(/\/$/, "");
 
-export default function InvoicesTab({ student }) {
+export default function InvoicesTab({ student, onStudentChanged }) {
   const [invoices, setInvoices] = useState([]);
   const [loading, setLoading] = useState(true);
   const [creating, setCreating] = useState(false);
@@ -62,6 +62,7 @@ export default function InvoicesTab({ student }) {
     payment_method: "bar",
     status: "open",
     note: "",
+    abo_deduct_count: 0,
   });
 
   const load = async () => {
@@ -103,8 +104,15 @@ export default function InvoicesTab({ student }) {
         ...draft,
         price_chf: parseFloat(draft.price_chf) || 0,
         duration_min: parseInt(draft.duration_min, 10) || 0,
+        abo_deduct_count: parseInt(draft.abo_deduct_count, 10) || 0,
       });
-      toast.success("Rechnung angelegt");
+      const applied = Math.min(
+        parseInt(draft.abo_deduct_count, 10) || 0,
+        Number(student.lesson_credit_balance) || 0,
+      );
+      toast.success(applied > 0
+        ? `Rechnung angelegt · ${applied} ${applied === 1 ? "Lektion" : "Lektionen"} vom Abo abgezogen`
+        : "Rechnung angelegt");
       setDraft({
         lesson_date: new Date().toISOString().slice(0, 10),
         duration_min: 45,
@@ -113,8 +121,10 @@ export default function InvoicesTab({ student }) {
         payment_method: "bar",
         status: "open",
         note: "",
+        abo_deduct_count: 0,
       });
       load();
+      onStudentChanged?.();           // refresh balance badge on header
     } catch (e) {
       toast.error(formatApiError(e));
     } finally {
@@ -358,6 +368,40 @@ export default function InvoicesTab({ student }) {
             </DropdownMenu>
           </FieldGroup>
         </div>
+        {/* Abo deduction row — only shown when the student actually has credits.
+            Lets the admin pick 0 / 1 / 2 / 3 lessons to debit from the subscription. */}
+        {Number(student.lesson_credit_balance) > 0 && (
+          <div className="mt-3 bg-gradient-to-r from-[#f0fdf4] to-[#dcfce7] border border-[#86efac] rounded-xl p-3">
+            <div className="flex items-center justify-between gap-3 flex-wrap">
+              <div className="flex items-center gap-2 text-xs">
+                <BellRing size={14} className="text-[#166534]" />
+                <span className="text-[#166534] font-semibold">
+                  Aboguthaben: {student.lesson_credit_balance} {Number(student.lesson_credit_balance) === 1 ? "Lektion" : "Lektionen"}
+                </span>
+                <span className="text-[#78716c]">·</span>
+                <span className="text-[#78716c]">Wie viele Lektionen sollen davon abgezogen werden?</span>
+              </div>
+              <div className="inline-flex gap-1 bg-white/80 border border-white rounded-full p-1">
+                {[0, 1, 2, 3].map((n) => (
+                  <button
+                    key={n}
+                    type="button"
+                    onClick={() => setDraft({ ...draft, abo_deduct_count: n })}
+                    data-testid={`invoice-new-abo-${n}`}
+                    disabled={n > Number(student.lesson_credit_balance || 0)}
+                    className={`text-[10px] font-semibold tracking-widest uppercase px-3 py-1.5 rounded-full transition-colors ${
+                      Number(draft.abo_deduct_count) === n
+                        ? "bg-[#166534] text-white"
+                        : "text-[#166534] hover:bg-[#f0fdf4] disabled:text-[#94a3b8] disabled:cursor-not-allowed"
+                    }`}
+                  >
+                    {n === 0 ? "Keine" : `${n} ${n === 1 ? "Lektion" : "Lektionen"}`}
+                  </button>
+                ))}
+              </div>
+            </div>
+          </div>
+        )}
         <div className="mt-3 grid grid-cols-1 sm:grid-cols-[1fr_180px_auto] gap-3 items-end">
           <FieldGroup label="Titel (optional — z. B. Kurs «Fahren mit Blinden»)">
             <input
