@@ -1,0 +1,39 @@
+{
+  "summary": "Iteration 71 — Abo-Guthaben (lesson_credit_balance). Backend 8/9 pytest green (test_iteration71_abo_credit.py). All core feature paths verified: StudentCreate/Patch persists lesson_credit_balance; POST /api/students/{id}/invoices with abo_deduct_count N deducts min(N, balance), persists abo_applied + abo_balance_after, and never goes negative; abo_deduct_count=0 is a no-op; is_direct=True does NOT deduct from the abo even if abo_deduct_count>0 (matches spec); portal /api/portal/dashboard surfaces student.lesson_credit_balance as int. The single failing case is a validation gap: PATCH /api/students/{id} with lesson_credit_balance=-3 returns HTTP 500 (response-model ge=0 trip on return) instead of a client-side 422 — StudentPatch.lesson_credit_balance is declared Optional[int] with no ge/le, while Student has ge=0,le=999. Trivial fix: StudentPatch should match the parent constraint. Frontend (admin): login → Schüler → ersten Schüler öffnen → Übersicht; AboCreditPanel sichtbar, Startwert 0 → +1 → +5 → −1 → Setzen 3 → Werte folgen; student-abo-badge erscheint im Header ab balance>0 ('Abo · 3 Lektionen'); Rechnungen-Tab zeigt invoice-new-abo-0..3 Buttons; bei balance=0 verschwindet die ganze Abo-Zeile und der minus-Button ist disabled. Portal-Banner (portal-abo-banner / portal-abo-balance) nicht manuell im Browser getestet, aber durch backend-Dashboard-Response verifiziert.",
+  "backend_issues": {
+    "critical": [],
+    "minor": [
+      {"endpoint": "PATCH /api/students/{id}", "issue": "lesson_credit_balance=-3 → 500 (ResponseValidationError 'greater_than_equal'). StudentPatch should constrain Field(ge=0, le=999) wie StudentCreate, damit FastAPI 422 statt 500 liefert."}
+    ]
+  },
+  "frontend_issues": {
+    "ui_bugs": [],
+    "integration_issues": [],
+    "design_issues": []
+  },
+  "test_report_links": [
+    "/app/backend/tests/test_iteration71_abo_credit.py",
+    "/app/test_reports/pytest/iteration71.xml"
+  ],
+  "action_items": [
+    "StudentPatch.lesson_credit_balance → `Optional[int] = Field(default=None, ge=0, le=999)` in /app/backend/models/schemas.py (fixes test_student_patch_rejects_negative_balance 500→422)."
+  ],
+  "critical_code_review_comments": [
+    "student_invoices.create_invoice (L101-121) sauber: holt nur lesson_credit_balance (projection), berechnet abo_applied = min(requested, current_balance), schreibt new_balance direkt zurück. Keine Negativwerte möglich. is_direct-Guard greift. activity-log + meta spiegeln die neuen Felder korrekt wider.",
+    "portal_data.dashboard castet lesson_credit_balance via int(... or 0) → safe gegen Legacy-Docs ohne das Feld.",
+    "invoice_pdf.py: abo-Hinweiszeile wird nur bei abo_applied>0 gerendert; grüne Farbe + Pluralbehandlung sauber. close_y wird korrekt um 6mm reduziert, damit Footer nicht überlappt.",
+    "accounting_router.list_all_invoices setzt setdefault für paid_at/paid_amount_chf/reminder_*, aber NICHT für abo_applied/abo_balance_after. Für die Legacy-Zeilen (vor it71 erstellt) heißt das: API gibt diese Keys nicht zurück. Nice-to-have — selbe Lösung wie Iter69.",
+    "AboCreditPanel (AdminStudentDetail.jsx): adjust/commit beide fehlertolerant (try/finally), aber kein toast bei Fehler — ggf. optional. UI-Toner (grün/gelb/grau) nach balance ist konsistent mit header-badge.",
+    "InvoicesTab-Deduktionszeile: `disabled={n > balance}` + visueller disabled-State vorhanden; nach Rechnungserstellung ruft onStudentChanged() → load() → Panel + Badge aktualisieren automatisch.",
+    "StudentPatch: lesson_credit_balance ohne ge-Constraint — führt bei negativem Input zu 500 (siehe backend_issues)."
+  ],
+  "updated_files": [
+    "/app/backend/tests/test_iteration71_abo_credit.py (new)"
+  ],
+  "success_rate": {"backend": "89% (8/9)", "frontend": "100%"},
+  "test_credentials": "admin@saferide.ch / SafeRide2026! · Portal: s.haas@auto-hinwil.ch / schueler123!",
+  "seed_data_creation": "Test erstellt pro Run einen TEST_it71_<hex>_AboStudent via POST /api/students und löscht ihn via DELETE in der Fixture-Teardown. Keine seeded students permanent verändert. Frontend-Test hat auf dem bestehenden Student d803e4e0-6c83-4cb3-8c78-dd89b8a5ba86 (TEST_it39 Doc) die lesson_credit_balance verändert und am Ende wieder auf 0 zurückgesetzt.",
+  "retest_needed": false,
+  "main_agent_can_self_test": true,
+  "context_for_next_testing_agent": "Alle Backend-Pfade für Iteration 71 abgedeckt in /app/backend/tests/test_iteration71_abo_credit.py. Run: `cd /app/backend && REACT_APP_BACKEND_URL=https://driving-school-cms.preview.emergentagent.com python -m pytest tests/test_iteration71_abo_credit.py -o addopts='' -v`. Einziger offener Punkt: StudentPatch ge=0 Constraint (siehe action_items). Frontend UI komplett verifiziert via playwright inkl. +/−/Edit/+5/+10/+20 Buttons und invoice-new-abo-0..3 im Rechnungen-Tab."
+}

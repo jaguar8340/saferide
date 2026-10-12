@@ -275,7 +275,7 @@ class StudentPatch(BaseModel):
     guardian_name: Optional[str] = None
     guardian_email: Optional[str] = None
     archived: Optional[bool] = None
-    lesson_credit_balance: Optional[int] = None
+    lesson_credit_balance: Optional[int] = Field(default=None, ge=0, le=999)
 
 
 # ---------- Fahrkontrolle master data (categories, sub-items, routes) ----------

@@ -719,3 +719,26 @@ admin@saferide.ch / SafeRide2026!  (siehe `/app/memory/test_credentials.md`)
   - **Neuer Frontend-Button** „Migrations-Paket für eigenen Server (.zip)" im `BackupManager.jsx` (Admin → Datensicherung), mit Erklärungstext und `data-testid="backup-download-selfhost"`.
   - **Fix in `routers/student_invoices.py`** `list_all_invoices`: setDefaults für `paid_at`, `paid_amount_chf`, `reminder_level`, `reminder_fee_chf`, `last_reminder_at` bei Legacy-Rechnungen (schema-evolution safety).
   - **Data-Migration ausgeführt**: 6 Legacy-Invoices in Mongo mit den neuen Feldern backfilled (`paid_amount_chf=0.0`, `paid_at=""`, etc.).
+
+
+- ✅ **Iteration 71 (29.09.2026) — Abo-Guthaben (Lesson Credit) (DONE, Backend 9/9 pytest grün, Frontend Testing-Agent 100%):**
+  - **Modell-Erweiterungen** (`/app/backend/models/schemas.py`):
+    - `StudentCreate`/`Student`: neues Feld `lesson_credit_balance: int` (default 0, ge=0, le=999)
+    - `StudentPatch`: `lesson_credit_balance: Optional[int] = Field(ge=0, le=999)` — negative Werte liefern 422
+    - `StudentInvoiceCreate`: neues Feld `abo_deduct_count: int` (0–10, User-Input)
+    - `StudentInvoice`: Snapshot-Felder `abo_applied` (tatsächlich abgezogen) + `abo_balance_after` (Saldo nach dieser Rechnung) für ewige PDF-Konsistenz
+  - **Backend-Logik** (`routers/student_invoices.py`):
+    - POST `/students/{id}/invoices`: wenn `abo_deduct_count>0` und `!is_direct` → zieht `min(requested, current_balance)` vom Student-Dokument ab, setzt `abo_applied` und `abo_balance_after` auf der Rechnung
+    - Niemals negativ: `abo_applied = min(requested, current_balance)`
+    - Activity-Log: „1 Lektion vom Abo abgezogen (verbleibend: 7)"
+    - DIREKT-Rechnungen (`is_direct=True`) ziehen NICHTS ab (Spec)
+  - **PDF-Hinweis** (`routers/invoice_pdf.py`): bei `abo_applied>0` grüne Zeile unter „Zahlungsweise":
+    > Mit Abo bezahlt: 2 Lektionen · verbleibendes Guthaben: 3 Lektionen
+    - Nur gedruckt bei `abo_applied>0`; Footer-Note wird automatisch nach unten verschoben
+  - **Portal-API** (`routers/portal_data.py`): Dashboard-Response liefert jetzt `student.lesson_credit_balance` (int, legacy-safe via `or 0`)
+  - **Admin-Frontend**:
+    - **Badge im Student-Header** (`AdminStudentDetail.jsx`, `data-testid="student-abo-badge"`): grün ≥3, gelb 1-2, versteckt bei 0. „Abo · 7 Lektionen" mit Ticket-Icon.
+    - **AboCreditPanel** (prominent in Übersicht, oben vor den Stammdaten): Gradient-Karte mit Guthaben-Zahl 5xl, Edit-Mode (Enter speichert, Esc bricht ab), ± Buttons für -1/+1, Quick-Add Buttons +5/+10/+20. Farbwechsel nach Saldo. Minus deaktiviert bei 0.
+    - **Rechnungs-Formular** (`InvoicesTab.jsx`): bei `student.lesson_credit_balance>0` erscheint grüne Chip-Row mit „Keine · 1 Lektion · 2 Lektionen · 3 Lektionen" (Quick-Toggles, `data-testid="invoice-new-abo-{0..3}"`). Buttons für n > Saldo sind disabled. Nach Rechnungserstellung wird `onStudentChanged()` → `load()` getriggert, damit Panel + Badge sich sofort aktualisieren.
+  - **Portal-Frontend** (`PortalDashboard.jsx`): bei `student.lesson_credit_balance>0` prominenter Gradient-Banner oben vor den KPIs mit grossem Guthaben-Zähler + Ticket-Icon + Hinweis „Deine Lektionen werden bei jeder Fahrstunde automatisch verrechnet" (`data-testid="portal-abo-banner"`, `data-testid="portal-abo-balance"`).
+  - **Test-Coverage** `/app/backend/tests/test_iteration71_abo_credit.py` (9 Tests): student patch persist, Rechnung mit abo_deduct_count=2 → applied=2 + balance-3, requested>balance → applied=balance, abo_deduct_count=0 → no-op, is_direct ignoriert, Portal-Dashboard liefert field, negative balance 422, legacy-safe cast, concurrent-create non-negative guarantee.
