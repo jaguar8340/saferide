@@ -21,6 +21,7 @@ import {
 } from "lucide-react";
 import { toast } from "sonner";
 import { api, formatApiError } from "@/lib/api";
+import { RegionCrest, RegionTabs } from "./RegionTabs";
 
 const EMPTY_FORM = {
   first_name: "",
@@ -193,12 +194,17 @@ export default function StudentsManager() {
     );
   }
 
-  const filtered = query
-    ? items.filter((s) =>
-        `${s.first_name} ${s.last_name} ${s.city} ${s.email}`
-          .toLowerCase()
-          .includes(query.toLowerCase()),
-      )
+  // Suche läuft immer über ALLE Schüler (alle Kantone + Fertige).
+  const terms = query.trim().toLowerCase().split(/\s+/).filter(Boolean);
+  const searching = terms.length > 0;
+  const filtered = searching
+    ? items.filter((s) => {
+        const hay = [s.first_name, s.last_name, s.city, s.zip, s.email, s.phone, s.guardian_name]
+          .filter(Boolean)
+          .join(" ")
+          .toLowerCase();
+        return terms.every((t) => hay.includes(t));
+      })
     : items;
 
   // Region-Bucket-Berechnung für jeden Schüler:
@@ -217,7 +223,14 @@ export default function StudentsManager() {
     acc[t.key] = filtered.filter((s) => bucketOf(s) === t.match).length;
     return acc;
   }, {});
-  const tabFiltered = filtered.filter((s) => bucketOf(s) === activeTab);
+  const tabIndex = (s) => REGION_TABS.findIndex((t) => t.key === bucketOf(s));
+  const tabFiltered = searching
+    ? [...filtered].sort((a, b) => tabIndex(a) - tabIndex(b))
+    : filtered.filter((s) => bucketOf(s) === activeTab);
+  const selectTab = (key) => {
+    setActiveTab(key);
+    if (searching) setQuery("");
+  };
 
   return (
     <div className="max-w-6xl">
@@ -393,46 +406,42 @@ export default function StudentsManager() {
           type="text"
           value={query}
           onChange={(e) => setQuery(e.target.value)}
-          placeholder="Suchen (Name, Ort, E-Mail …)"
+          placeholder="Alle Kantone durchsuchen (Name, Ort, Tel. …)"
           data-testid="admin-students-search"
           className="flex-1 text-sm bg-transparent border-b border-[#e7e5e4] focus:border-[#ff5a36] focus:outline-none py-1.5"
         />
+        {query && (
+          <button
+            type="button"
+            onClick={() => setQuery("")}
+            data-testid="admin-students-search-clear"
+            aria-label="Suche löschen"
+            className="w-7 h-7 flex items-center justify-center rounded-full text-[#78716c] hover:text-[#0f172a] hover:bg-[#f1f5f9] transition-colors"
+          >
+            <X size={13} />
+          </button>
+        )}
       </div>
 
-      {/* Region tabs – filter students by their assigned region */}
-      <div
-        className="mb-5 flex items-center gap-1 border-b border-[#e7e5e4] overflow-x-auto no-scrollbar"
-        data-testid="admin-students-region-tabs"
-      >
-        {REGION_TABS.map((t) => {
-          const active = activeTab === t.key;
-          const count = countsPerTab[t.key] || 0;
-          return (
-            <button
-              key={t.key}
-              type="button"
-              onClick={() => setActiveTab(t.key)}
-              data-testid={`admin-students-region-tab-${t.key}`}
-              className={`relative -mb-px px-3 md:px-4 py-2.5 text-xs font-semibold tracking-widest uppercase transition-colors shrink-0 whitespace-nowrap ${
-                active
-                  ? "text-[#0f172a] border-b-2 border-[#ff5a36]"
-                  : "text-[#78716c] hover:text-[#0f172a]"
-              }`}
-            >
-              {t.label}
-              <span
-                className={`ml-2 inline-flex items-center justify-center min-w-[20px] h-[18px] px-1 rounded-full text-[10px] tracking-normal ${
-                  active
-                    ? "bg-[#ff5a36] text-white"
-                    : "bg-[#f1f5f9] text-[#64748b]"
-                }`}
-              >
-                {count}
-              </span>
-            </button>
-          );
-        })}
-      </div>
+      <RegionTabs
+        tabs={REGION_TABS}
+        activeTab={searching ? null : activeTab}
+        counts={countsPerTab}
+        onSelect={selectTab}
+        searching={searching}
+      />
+
+      {searching && (
+        <div
+          data-testid="admin-students-search-summary"
+          className="mb-3 text-xs font-semibold tracking-widest uppercase text-[#475569]"
+        >
+          {filtered.length} Treffer in allen Kantonen
+          <span className="ml-2 normal-case tracking-normal font-medium text-[#a8a29e]">
+            · Tab antippen, um zur Region zurückzukehren
+          </span>
+        </div>
+      )}
 
       {tabFiltered.length === 0 ? (
         <div
@@ -441,8 +450,8 @@ export default function StudentsManager() {
         >
           {items.length === 0
             ? "Noch keine Schüler:innen angelegt."
-            : query
-              ? "Kein Treffer für die Suche in diesem Tab."
+            : searching
+              ? `Kein Treffer für „${query.trim()}" – in keinem Kanton gefunden.`
               : activeTab === "done"
                 ? `Noch keine Schüler:innen archiviert. Wenn jemand die Prüfung bestanden hat, klick im Schülerdetail oben rechts auf "Archivieren".`
                 : `Keine Schüler:innen in dieser Region. Zuweisung im Schülerprofil unter „Region".`}
@@ -457,11 +466,21 @@ export default function StudentsManager() {
                 s.archived ? "border-[#166534]/30 bg-[#f0fdf4]" : "border-[#e7e5e4]"
               }`}
             >
-              <div className={`w-10 h-10 rounded-full flex items-center justify-center shrink-0 ${
-                s.archived ? "bg-[#166534]/10 text-[#166534]" : "bg-[#ff5a36]/10 text-[#ff5a36]"
-              }`}>
-                <UserRound size={17} />
-              </div>
+              {searching ? (
+                <div
+                  data-testid={`admin-student-row-crest-${s.id}`}
+                  title={REGION_TABS[tabIndex(s)]?.label}
+                  className="w-10 h-10 rounded-full bg-[#f8fafc] border border-[#e7e5e4] flex items-center justify-center shrink-0"
+                >
+                  <RegionCrest region={bucketOf(s)} size="w-5 h-6" />
+                </div>
+              ) : (
+                <div className={`w-10 h-10 rounded-full flex items-center justify-center shrink-0 ${
+                  s.archived ? "bg-[#166534]/10 text-[#166534]" : "bg-[#ff5a36]/10 text-[#ff5a36]"
+                }`}>
+                  <UserRound size={17} />
+                </div>
+              )}
               <div className="flex-1 min-w-0">
                 <div className="font-display text-lg leading-tight truncate">
                   {s.first_name} {s.last_name}
@@ -475,7 +494,7 @@ export default function StudentsManager() {
                   )}
                 </div>
                 <div className="text-xs text-[#78716c] mt-0.5 truncate">
-                  {[s.city, s.category && `Kat. ${s.category}`, s.instructor]
+                  {[searching && REGION_TABS[tabIndex(s)]?.label, s.city, s.category && `Kat. ${s.category}`, s.instructor]
                     .filter(Boolean)
                     .join(" · ")}
                 </div>

@@ -753,3 +753,9 @@ admin@saferide.ch / SafeRide2026!  (siehe `/app/memory/test_credentials.md`)
     - `/app/backend/models/schemas.py`: Kommentar für das `Student.region`-Feld aktualisiert.
   - **Legacy-sicher**: Schüler mit altem `region="sz_zh"` werden automatisch in den Schwyz-Tab einsortiert, OHNE dass die DB migriert werden muss. Der Fahrlehrer kann einzelne Schüler per Dropdown manuell auf Zürich umstellen.
   - **Mobile-UX**: 6 Tabs scrollen horizontal statt zu wrappen (bleibt sauber).
+
+## Iteration 73 – 2026-06 (Schüler-Tabs mit Kantonswappen + globale Suche)
+- `components/admin/students/RegionTabs.jsx` (neu): `RegionTabs` + `RegionCrest`. Echte Wappen ZH/SG/SZ/GR (via `CantonWappen`), Schweizer Schild für „Übrige", grüner Haken-Schild für „Fertige".
+- Tabs: Mobile 3×2-Kachelraster (alle 6 Tabs ohne Wischen sichtbar), Desktop 1 Zeile mit 6 Kacheln; Zähler-Badge pro Tab.
+- Suche (`StudentsManager.jsx`): durchsucht IMMER alle Kantone + Fertige (Vorname, Nachname, Ort, PLZ, E-Mail, Telefon, Erziehungsberechtigte:r; mehrere Wörter = UND). Trefferliste zeigt pro Schüler das Kantonswappen + Regionsname; Tabs zeigen Treffer pro Kanton. Tab antippen = Suche leeren + Region öffnen. X-Button zum Leeren.
+- Getestet: Playwright-Selbsttest Mobile (390px) + Desktop (1920px) – OK.
