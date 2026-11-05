@@ -29,10 +29,11 @@ import uuid
 from datetime import datetime, timedelta, timezone
 from typing import Any, Dict, List, Optional
 
-from fastapi import APIRouter, HTTPException, Query
+from fastapi import APIRouter, BackgroundTasks, HTTPException, Query
 from pydantic import BaseModel, ConfigDict, EmailStr, Field
 
 from core.db import db
+from core.notify import now_ch, send_admin_notification
 from routers.calendar import _load_external_events, _parse_iso as _parse_iso_ext
 
 
@@ -350,7 +351,7 @@ class PublicBookingRequest(BaseModel):
 
 
 @router.post("/request")
-async def create_public_request(payload: PublicBookingRequest):
+async def create_public_request(payload: PublicBookingRequest, background: BackgroundTasks):
     if not re.match(r"^\d{4}-\d{2}-\d{2}$", payload.date):
         raise HTTPException(status_code=400, detail="Ungültiges Datum")
     if not re.match(r"^\d{1,2}:\d{2}$", payload.time):
@@ -430,4 +431,23 @@ async def create_public_request(payload: PublicBookingRequest):
         "message": payload.notes,
     }
     await db.bookings.insert_one(doc)
+    d = payload.date.split("-")
+    background.add_task(
+        send_admin_notification,
+        subject=f"Neue Buchungsanfrage – {customer_name} · {d[2]}.{d[1]}.{d[0]} {time_norm}",
+        title="Neue Buchungsanfrage über die Website",
+        rows=[
+            ("Name", customer_name),
+            ("E-Mail", payload.email),
+            ("Telefon", payload.phone),
+            ("Wunschtermin", f"{d[2]}.{d[1]}.{d[0]}, {time_norm} Uhr"),
+            ("Dauer", f"{payload.duration_min} Min."),
+            ("Fahrzeug", veh_name),
+            ("Abholort", pickup_name),
+            ("Bemerkung", payload.notes),
+            ("Eingang", now_ch()),
+        ],
+        admin_tab="booking_requests",
+        reply_to=payload.email,
+    )
     return {"ok": True, "id": doc["id"]}

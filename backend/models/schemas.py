@@ -550,6 +550,7 @@ class BusinessSettings(BaseModel):
     # SMTP host blacklists our cloud IP. If both are configured, Resend wins.
     resend_api_key: str = ""
     resend_from_email: str = ""                             # e.g. no-reply@saferide.ch
+    notification_emails: str = ""                           # comma-separated admin recipients for new submissions
     # IMAP (Webmail Posteingang lesen)
     imap_host: str = ""
     imap_port: int = 993
@@ -643,6 +644,7 @@ class BusinessSettingsPatch(BaseModel):
     smtp_use_tls: Optional[bool] = None
     resend_api_key: Optional[str] = None
     resend_from_email: Optional[str] = None
+    notification_emails: Optional[str] = None
     imap_host: Optional[str] = None
     imap_port: Optional[int] = None
     imap_user: Optional[str] = None

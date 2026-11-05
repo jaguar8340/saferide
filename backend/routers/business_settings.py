@@ -16,6 +16,7 @@ from fastapi import APIRouter, Depends, File, HTTPException, UploadFile
 from fastapi.responses import FileResponse
 
 from core.db import db
+from core.notify import now_ch, send_admin_notification, split_recipients
 from core.security import get_current_admin
 from core.storage import (
     ALLOWED_IMAGE_TYPES,
@@ -79,6 +80,13 @@ async def update_settings(
     payload: BusinessSettingsPatch, admin=Depends(get_current_admin)
 ):
     updates = {k: v for k, v in payload.model_dump().items() if v is not None}
+    if "notification_emails" in updates:
+        valid, invalid = split_recipients(updates["notification_emails"])
+        if invalid:
+            raise HTTPException(
+                status_code=400, detail=f"Ungültige E-Mail-Adresse: {', '.join(invalid)}"
+            )
+        updates["notification_emails"] = ", ".join(valid)
     updates["updated_at"] = datetime.now(timezone.utc).isoformat()
     updates["updated_by"] = admin.get("email", "")
     await get_or_create_settings()          # ensure the row exists
@@ -102,6 +110,22 @@ async def update_settings(
         )
 
     return await db.business_settings.find_one({"id": "default"}, {"_id": 0})
+
+
+@router.post("/business/notification/test")
+async def test_notification(admin=Depends(get_current_admin)):
+    recipients = await send_admin_notification(
+        subject="Test – Benachrichtigung bei neuen Eingängen",
+        title="Test-Benachrichtigung",
+        rows=[
+            ("Info", "So sieht das Mail aus, wenn eine neue Buchungsanfrage, Kontaktanfrage oder VKU-Anmeldung eingeht."),
+            ("Ausgelöst von", admin.get("email", "")),
+            ("Zeitpunkt", now_ch()),
+        ],
+        admin_tab="submissions",
+        raise_errors=True,
+    )
+    return {"ok": True, "recipients": recipients}
 
 
 @router.post("/business/logo", response_model=BusinessSettings)

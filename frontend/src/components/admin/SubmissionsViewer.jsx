@@ -45,7 +45,7 @@ export default function SubmissionsViewer() {
           {t.admin.tabs.submissions}
         </h2>
         <p className="text-[#475569] text-sm mt-1 font-medium">
-          {items.length} Anfragen · {items.filter(i => !i.read).length} ungelesen
+          {items.length} Nachricht{items.length === 1 ? "" : "en"} · {items.filter(i => !i.read).length} ungelesen
         </p>
       </div>
 

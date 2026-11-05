@@ -759,3 +759,10 @@ admin@saferide.ch / SafeRide2026!  (siehe `/app/memory/test_credentials.md`)
 - Tabs: Mobile 3×2-Kachelraster (alle 6 Tabs ohne Wischen sichtbar), Desktop 1 Zeile mit 6 Kacheln; Zähler-Badge pro Tab.
 - Suche (`StudentsManager.jsx`): durchsucht IMMER alle Kantone + Fertige (Vorname, Nachname, Ort, PLZ, E-Mail, Telefon, Erziehungsberechtigte:r; mehrere Wörter = UND). Trefferliste zeigt pro Schüler das Kantonswappen + Regionsname; Tabs zeigen Treffer pro Kanton. Tab antippen = Suche leeren + Region öffnen. X-Button zum Leeren.
 - Getestet: Playwright-Selbsttest Mobile (390px) + Desktop (1920px) – OK.
+
+## Iteration 74 – 2026-06 (Eingangs-Benachrichtigung per Mail)
+- Tab „Anfragen" umbenannt in **„Kontaktformular Eingänge"** (EN: „Contact form inbox"), Untertitel „X Nachrichten · Y ungelesen".
+- Neu `core/notify.py` → `send_admin_notification()`: sendet bei jeder neuen **Buchungsanfrage** (`POST /api/booking/public/request`), **Kontaktformular-Nachricht** (`POST /api/contact`) und **VKU-Anmeldung** (`POST /api/vku/registrations`) ein Mail (FastAPI BackgroundTasks, blockiert die Kundenseite nicht). Reply-To = Kunde, Link „Im Admin öffnen".
+- `BusinessSettings.notification_emails` (Komma-getrennt, Validierung + Dedupe im PATCH, 400 bei ungültiger Adresse).
+- Admin UI: Mail → E-Mail Einstellungen → Karte „Benachrichtigung bei neuen Eingängen" (`NotificationRecipients.jsx`) + Button „Test-Mail senden" (`POST /api/settings/business/notification/test`).
+- Getestet: lokaler SMTP-Debugserver – alle 3 Eingangsarten + Test-Mail an 2 Empfänger zugestellt, HTML escaped. Echter Versand braucht weiterhin Resend/SMTP-Konfiguration.

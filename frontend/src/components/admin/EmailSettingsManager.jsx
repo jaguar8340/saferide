@@ -6,6 +6,7 @@ import { useEffect, useState } from "react";
 import { Loader2, Mail, Info, PlugZap } from "lucide-react";
 import { toast } from "sonner";
 import { api, formatApiError } from "@/lib/api";
+import { NotificationRecipients } from "./NotificationRecipients";
 
 const SMTP_FIELDS = [
   { key: "smtp_host",       label: "SMTP-Server (Host)",      placeholder: "z. B. smtp.gmail.com", cols: 2 },
@@ -117,6 +118,8 @@ export default function EmailSettingsManager() {
       </div>
 
       {/* Resend section — recommended relay */}
+      <NotificationRecipients data={data} onSaved={setData} />
+
       <div className="bg-white border-2 border-[#ff5a36] rounded-2xl p-5 mb-4">
         <div className="flex items-center gap-2 mb-1">
           <div className="text-[10px] font-semibold tracking-widest uppercase text-[#475569]">
