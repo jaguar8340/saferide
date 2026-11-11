@@ -38,6 +38,7 @@ from routers import (
     fahrkontrolle,
     fahrkontrolle_ai,
     fahrkontrolle_pdf,
+    file_links,
     gallery,
     gps,
     invoice_email,
@@ -74,6 +75,7 @@ api.include_router(testimonials.router)
 api.include_router(gallery.router)
 api.include_router(contact.router)
 api.include_router(uploads.router)
+api.include_router(file_links.router)
 api.include_router(locations.router)
 api.include_router(blog.router)
 api.include_router(bookings.router)

@@ -48,6 +48,7 @@ class AdminDocument(BaseModel):
     title: str
     note: str = ""
     category: str = ""                              # z. B. „Verträge", „Steuer", „Versicherung"
+    vehicle: str = ""                               # optional, z. B. „Opel Astra"
     original_filename: str = ""
     storage_path: str
     url: str
@@ -62,6 +63,7 @@ class AdminDocumentPatch(BaseModel):
     title: Optional[str] = None
     note: Optional[str] = None
     category: Optional[str] = None
+    vehicle: Optional[str] = None
 
 
 DEFAULT_CATEGORIES = ["Verträge", "Steuer", "Versicherung", "Buchhaltung", "Allgemein"]
@@ -81,6 +83,7 @@ async def list_documents(
             query["$or"] = [
                 {"title": regex},
                 {"note": regex},
+                {"vehicle": regex},
                 {"original_filename": regex},
             ]
     if category is not None:
@@ -126,6 +129,19 @@ class CategoryIn(BaseModel):
     name: str
 
 
+@router.get("/vehicles")
+async def list_document_vehicles(admin=Depends(get_current_admin)):
+    """Vehicle suggestions: booking vehicles first, then any name used on documents."""
+    booking = await db.vehicles.find({}, {"_id": 0, "name": 1}).sort("order", 1).to_list(200)
+    used = await db.admin_documents.distinct("vehicle")
+    names: List[str] = []
+    for n in [v.get("name", "") for v in booking] + sorted(used, key=lambda x: (x or "").lower()):
+        n = (n or "").strip()
+        if n and n.lower() not in (x.lower() for x in names):
+            names.append(n)
+    return names
+
+
 @router.post("/categories")
 async def create_category(payload: CategoryIn, admin=Depends(get_current_admin)):
     name = payload.name.strip()
@@ -154,6 +170,7 @@ async def upload_document(
     title: str = Form(""),
     note: str = Form(""),
     category: str = Form(""),
+    vehicle: str = Form(""),
     admin=Depends(get_current_admin),
 ):
     if not title.strip():
@@ -176,6 +193,7 @@ async def upload_document(
         title=title.strip(),
         note=note.strip(),
         category=category.strip(),
+        vehicle=vehicle.strip()[:80],
         original_filename=file.filename or "",
         storage_path=path,
         url=f"/api/files/{path}",

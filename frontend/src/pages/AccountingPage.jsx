@@ -32,6 +32,8 @@ import {
 } from "lucide-react";
 import { toast } from "sonner";
 import { api, formatApiError } from "@/lib/api";
+import { FileLink } from "@/components/FileLink";
+import { deliverBlob } from "@/lib/fileOpen";
 
 const SUBTABS = [
   { id: "overview",       icon: LayoutDashboard, label: "Übersicht" },
@@ -70,16 +72,7 @@ async function openInvoicePdf(studentId, invoiceId, number) {
       { responseType: "blob" },
     );
     const blob = new Blob([r.data], { type: "application/pdf" });
-    const url = URL.createObjectURL(blob);
-    const w = window.open(url, "_blank", "noopener,noreferrer");
-    if (!w) {
-      // Popup blocked → force download instead
-      const a = document.createElement("a");
-      a.href = url;
-      a.download = `${number || "Rechnung"}.pdf`;
-      a.click();
-    }
-    setTimeout(() => URL.revokeObjectURL(url), 60_000);
+    await deliverBlob(blob, `${number || "Rechnung"}.pdf`, { open: true });
   } catch (e) {
     toast.error(formatApiError(e));
   }
@@ -1434,14 +1427,7 @@ function IncomeStatementSubtab({ year }) {
         responseType: "blob",
       });
       const blob = new Blob([res.data], { type: "application/pdf" });
-      const url = URL.createObjectURL(blob);
-      const a = document.createElement("a");
-      a.href = url;
-      a.download = `Erfolgsrechnung_${year}.pdf`;
-      document.body.appendChild(a);
-      a.click();
-      a.remove();
-      setTimeout(() => URL.revokeObjectURL(url), 1000);
+      await deliverBlob(blob, `Erfolgsrechnung_${year}.pdf`);
     } catch (e) {
       toast.error(formatApiError(e));
     } finally {
@@ -1605,14 +1591,7 @@ function MonthlyJournalSubtab({ year }) {
         responseType: "blob",
       });
       const blob = new Blob([res.data], { type: "application/pdf" });
-      const url = URL.createObjectURL(blob);
-      const a = document.createElement("a");
-      a.href = url;
-      a.download = `Monatsjournal_${year}-${String(month).padStart(2, "0")}.pdf`;
-      document.body.appendChild(a);
-      a.click();
-      a.remove();
-      setTimeout(() => URL.revokeObjectURL(url), 1000);
+      await deliverBlob(blob, `Monatsjournal_${year}-${String(month).padStart(2, "0")}.pdf`);
     } catch (e) {
       toast.error(formatApiError(e));
     } finally {
@@ -1772,10 +1751,8 @@ function ReceiptThumb({ url, index, onRemove }) {
   const isImage = /\.(jpe?g|png|webp|gif|avif)($|\?)/i.test(url);
   return (
     <div className="relative group w-9 h-9 shrink-0" data-testid={`receipt-thumb-${index}`}>
-      <a
+      <FileLink
         href={url}
-        target="_blank"
-        rel="noreferrer"
         className="block w-full h-full rounded-lg overflow-hidden border border-[#e2e8f0] bg-[#fafaf9] hover:border-[#ff5a36] transition-colors flex items-center justify-center"
         title={isImage ? "Bild anzeigen" : "PDF öffnen"}
       >
@@ -1789,7 +1766,7 @@ function ReceiptThumb({ url, index, onRemove }) {
         ) : (
           <FileText size={14} className="text-[#dc2626]" />
         )}
-      </a>
+      </FileLink>
       {onRemove && (
         <button
           type="button"

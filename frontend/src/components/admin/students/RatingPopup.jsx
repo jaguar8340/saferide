@@ -18,6 +18,7 @@
 import { useEffect, useRef, useState } from "react";
 import { X, Trash2, Check, Camera, Loader2 } from "lucide-react";
 import useRatingScale from "@/hooks/useRatingScale";
+import { FileLink } from "@/components/FileLink";
 
 // Kept as fallback for callers that still `import { RATING_META }` from
 // this module (FahrkontrolleTab reads it to render tiny matrix cells
@@ -276,14 +277,14 @@ export default function RatingPopup({
                     key={url}
                     className="relative aspect-square rounded-xl overflow-hidden border border-[#e7e5e4] bg-[#fafaf9] group"
                   >
-                    <a href={url} target="_blank" rel="noreferrer">
+                    <FileLink href={url}>
                       <img
                         src={url}
                         alt="Foto"
                         loading="lazy"
                         className="w-full h-full object-cover"
                       />
-                    </a>
+                    </FileLink>
                     <button
                       type="button"
                       onClick={() => handlePhotoDelete(url)}

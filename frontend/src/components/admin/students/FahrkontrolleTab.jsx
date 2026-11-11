@@ -47,6 +47,8 @@ import {
   subitemWarning,
   WARN_STYLES,
 } from "@/components/admin/students/progress";
+import { FileLink } from "@/components/FileLink";
+import { deliverBlob } from "@/lib/fileOpen";
 
 /** Format an ISO date (YYYY-MM-DD) as strict DD/MM/YYYY.
  *  Returns "—" for empty/invalid input. */
@@ -90,17 +92,10 @@ export default function FahrkontrolleTab({ student }) {
         },
       );
       const blob = new Blob([res.data], { type: "application/pdf" });
-      const url = URL.createObjectURL(blob);
-      const a = document.createElement("a");
-      a.href = url;
       const safeName = `${student.last_name || ""}_${student.first_name || ""}`
         .replace(/[^a-zA-Z0-9_-]+/g, "_")
         .replace(/^_+|_+$/g, "") || "schueler";
-      a.download = `Fahrkontrolle_${safeName}.pdf`;
-      document.body.appendChild(a);
-      a.click();
-      a.remove();
-      setTimeout(() => URL.revokeObjectURL(url), 1000);
+      await deliverBlob(blob, `Fahrkontrolle_${safeName}.pdf`);
       toast.success("PDF erstellt");
     } catch (e) {
       toast.error(formatApiError(e));
@@ -1096,10 +1091,8 @@ function DiverseNotesSection({ studentId }) {
             </button>
             {draftImage && (
               <div className="flex items-center gap-2">
-                <a
+                <FileLink
                   href={resolveUrl(draftImage)}
-                  target="_blank"
-                  rel="noopener noreferrer"
                   data-testid="fk-note-new-image-preview"
                 >
                   <img
@@ -1107,7 +1100,7 @@ function DiverseNotesSection({ studentId }) {
                     alt="Vorschau"
                     className="w-12 h-12 object-cover rounded-lg border border-[#e7e5e4]"
                   />
-                </a>
+                </FileLink>
                 <button
                   type="button"
                   onClick={() => setDraftImage("")}
@@ -1233,10 +1226,8 @@ function DiverseNotesSection({ studentId }) {
                     {formatDateDMY(n.date) || "—"}
                   </div>
                   {n.image_url && (
-                    <a
+                    <FileLink
                       href={resolveUrl(n.image_url)}
-                      target="_blank"
-                      rel="noopener noreferrer"
                       className="shrink-0"
                       data-testid={`fk-note-image-${n.id}`}
                     >
@@ -1245,7 +1236,7 @@ function DiverseNotesSection({ studentId }) {
                         alt="Notiz-Bild"
                         className="w-14 h-14 object-cover rounded-lg border border-[#e7e5e4]"
                       />
-                    </a>
+                    </FileLink>
                   )}
                   <div className="flex-1 text-sm text-[#334155] whitespace-pre-line leading-relaxed">
                     {n.text}

@@ -17,6 +17,8 @@ import {
   DropdownMenuTrigger,
 } from "@/components/ui/dropdown-menu";
 import { api, formatApiError } from "@/lib/api";
+import { FileLink } from "@/components/FileLink";
+import { deliverBlob } from "@/lib/fileOpen";
 
 const STATUS_META = {
   open:      { label: "Offen",     bg: "#fff7ed", text: "#c2410c", dot: "#f97316" },
@@ -216,14 +218,7 @@ export default function InvoicesTab({ student, onStudentChanged }) {
         { responseType: "blob" },
       );
       const blob = new Blob([res.data], { type: "application/pdf" });
-      const url = URL.createObjectURL(blob);
-      const a = document.createElement("a");
-      a.href = url;
-      a.download = `${inv.number || "Rechnung"}.pdf`;
-      document.body.appendChild(a);
-      a.click();
-      a.remove();
-      setTimeout(() => URL.revokeObjectURL(url), 1000);
+      await deliverBlob(blob, `${inv.number || "Rechnung"}.pdf`);
     } catch (e) {
       toast.error(formatApiError(e));
     } finally {
@@ -667,16 +662,14 @@ export default function InvoicesTab({ student, onStudentChanged }) {
                     PDF
                   </button>
                   {inv.archive_url && (
-                    <a
+                    <FileLink
                       href={`${backendBase}${inv.archive_url}`}
-                      target="_blank"
-                      rel="noreferrer"
                       data-testid={`invoice-archive-${inv.id}`}
                       title={`Aus Archiv laden – ${inv.archived_at?.slice(0, 10) || ""}`}
                       className="inline-flex items-center gap-1 text-[10px] font-semibold tracking-widest uppercase text-[#475569] bg-white border border-[#e2e8f0] px-2.5 py-2 rounded-full hover:text-[#0f172a] hover:border-[#0f172a]"
                     >
                       <Archive size={11} />
-                    </a>
+                    </FileLink>
                   )}
                   <button
                     onClick={() => sendEmail(inv)}

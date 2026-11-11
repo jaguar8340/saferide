@@ -21,6 +21,7 @@ from __future__ import annotations
 import logging
 import os
 from typing import Optional, Tuple
+from urllib.parse import quote
 
 import boto3
 import requests
@@ -246,6 +247,33 @@ def list_objects(prefix: str = "") -> list[dict]:
         if not token:
             break
     return out
+
+
+def presign_get(path: str, filename: str = "", expires: int = 12 * 3600) -> Optional[str]:
+    """Time-limited direct S3 URL (different origin → iOS home-screen apps open it in Safari).
+
+    Legacy objects that only exist in the old storage are copied to Hetzner first.
+    Returns None if the object can't be found.
+    """
+    s3 = _get_s3()
+    if not s3:
+        return None
+    try:
+        s3.head_object(Bucket=_bucket(), Key=path)
+    except ClientError:
+        try:
+            data, ctype = get_object(path)
+            put_object(path, data, ctype)
+        except HTTPException:
+            return None
+    name = (filename or path.rsplit("/", 1)[-1]).replace('"', "")
+    ascii_name = name.encode("ascii", "ignore").decode() or "datei"
+    disposition = f"inline; filename=\"{ascii_name}\"; filename*=UTF-8''{quote(name)}"
+    return s3.generate_presigned_url(
+        "get_object",
+        Params={"Bucket": _bucket(), "Key": path, "ResponseContentDisposition": disposition},
+        ExpiresIn=expires,
+    )
 
 
 # Back-compat shim (old name, still used in tests)

@@ -26,6 +26,7 @@ import {
 } from "lucide-react";
 import { toast } from "sonner";
 import { api, formatApiError, resolveUrl } from "@/lib/api";
+import { FileLink } from "@/components/FileLink";
 
 const formatDMY = (iso) => {
   if (!iso || typeof iso !== "string") return "—";
@@ -342,10 +343,8 @@ function LessonCard({
                 className="bg-white border border-[#f3f0eb] rounded-xl p-3 flex gap-3 items-start"
               >
                 {n.image_url && (
-                  <a
+                  <FileLink
                     href={resolveUrl(n.image_url)}
-                    target="_blank"
-                    rel="noopener noreferrer"
                     className="shrink-0"
                     data-testid={`lesson-linked-note-image-${n.id}`}
                   >
@@ -354,7 +353,7 @@ function LessonCard({
                       alt="Notiz"
                       className="w-14 h-14 object-cover rounded-lg border border-[#e7e5e4]"
                     />
-                  </a>
+                  </FileLink>
                 )}
                 <div className="flex-1 text-sm text-[#334155] whitespace-pre-line leading-relaxed">
                   {n.text}

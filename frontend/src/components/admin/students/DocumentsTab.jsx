@@ -17,6 +17,7 @@ import {
 } from "lucide-react";
 import { toast } from "sonner";
 import { api, formatApiError } from "@/lib/api";
+import { FileLink } from "@/components/FileLink";
 
 const CATEGORIES = [
   { id: "permit",   label: "Lernfahrerausweis" },
@@ -218,15 +219,13 @@ export default function DocumentsTab({ student }) {
                         {new Date(d.created_at).toLocaleDateString("de-CH")}
                       </div>
                       <div className="mt-auto flex items-center gap-2 pt-2">
-                        <a
+                        <FileLink
                           href={d.url}
-                          target="_blank"
-                          rel="noreferrer"
                           data-testid={`document-open-${d.id}`}
                           className="flex-1 inline-flex items-center justify-center gap-1 text-[10px] font-semibold tracking-widest uppercase bg-[#0f172a] text-white px-3 py-2 rounded-full hover:opacity-90"
                         >
                           <ExternalLink size={10} /> Öffnen
-                        </a>
+                        </FileLink>
                         <button
                           onClick={() => removeDoc(d.id)}
                           data-testid={`document-delete-${d.id}`}
