@@ -1,0 +1,35 @@
+{
+  "summary": "Iteration 72: Tested the reworked Dateien (admin documents) section, the new vehicle field and /documents/vehicles, the new file-links endpoints (presign + temp), and the iPhone home-screen (standalone) link handling across the admin app. Backend: 10/10 pytest passed. Frontend: desktop (1920) and mobile (390x844) flows passed with no page errors: list, filters, search, upload, edit, delete, bottom-sheet modal, presigned hrefs in standalone mode, temp-link PDF delivery with popup and toast fallback, and normal downloads outside standalone mode.",
+  "backend_issues": {
+    "critical": [],
+    "minor": [
+      {"endpoint": "POST /api/file-links/presign", "issue": "Accepts any bucket key (only '..' is filtered). Admin-only, so low risk, but it could be limited to the APP_NAME prefix."}
+    ]
+  },
+  "frontend_issues": {
+    "ui_bugs": [],
+    "integration_issues": [],
+    "design_issues": [
+      {"screen": "Mobile DocumentModal (bottom sheet)", "issues": ["A thin white strip (~15px) at the very top of the viewport is not covered by the dark backdrop. Possibly a header or safe-area element with a higher z-index. Cosmetic."]},
+      {"screen": "Student Rechnungen tab", "issues": ["Lesson date uses the native <input type=date> (existing code, not part of this change)."]}
+    ]
+  },
+  "test_report_links": ["/app/backend/tests/test_iteration72_documents_filelinks.py", "/app/test_reports/pytest/pytest_iter72.xml"],
+  "action_items": [
+    "Optional: restrict /api/file-links/presign to keys under APP_NAME/.",
+    "Optional: check the z-index of the mobile modal backdrop against the header (white strip at top)."
+  ],
+  "critical_code_review_comments": [
+    "FileLink: in standalone mode, the href is the same-origin /api/files link until presign resolves. A click in that window is caught and window.open is called after an await, which iOS may treat as not user-initiated. The toast fallback covers this, so it is acceptable.",
+    "Thumbnails (img src) still use same-origin /api/files. This is fine because images don't navigate.",
+    "/api/files/* returns 200 without auth (existing behaviour). Presigned temp links make generated invoice PDFs publicly reachable for 2h by design.",
+    "_cleanup_old_temp lists the whole tmp-links prefix on every temp call (in an executor). Fine at current volume."
+  ],
+  "updated_files": ["/app/backend/tests/test_iteration72_documents_filelinks.py"],
+  "success_rate": {"backend": "100% (10/10)", "frontend": "100% of tested flows"},
+  "seed_data_creation": "Temporarily created TEST_ admin documents (pytest + UI) and one TEST_ student document on student 443c0166…. All were deleted afterwards. Preview DB is back to the original 4 TEST documents. Temp-link PDFs in S3 tmp-links/ get cleaned up after 24h.",
+  "retest_needed": false,
+  "should_main_agent_self_test": false,
+  "context_for_next_testing_agent": "Login: wait_for_function(!location.pathname.includes('login')), not wait_for_url('**/admin**'). Standalone simulation: add_init_script navigator.standalone=true. Headless Chromium downloads PDFs, so popups to S3 show an empty URL. To test the toast fallback, stub window.open to return null. Not regression-tested because no data exists: VKU permit link (vku_registrations has no permit), Fahrkontrolle note images (no student_fk_notes with images), Buchhaltung receipt thumbnails (no expenses with receipts). Student with invoices + archive: 443c0166-8f6e-4274-8c6a-9dfd6cc27e27 (invoice abd6ec77…).",
+  "test_credentials": "admin@saferide.ch / SafeRide2026!"
+}

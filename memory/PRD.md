@@ -766,3 +766,10 @@ admin@saferide.ch / SafeRide2026!  (siehe `/app/memory/test_credentials.md`)
 - `BusinessSettings.notification_emails` (Komma-getrennt, Validierung + Dedupe im PATCH, 400 bei ungültiger Adresse).
 - Admin UI: Mail → E-Mail Einstellungen → Karte „Benachrichtigung bei neuen Eingängen" (`NotificationRecipients.jsx`) + Button „Test-Mail senden" (`POST /api/settings/business/notification/test`).
 - Getestet: lokaler SMTP-Debugserver – alle 3 Eingangsarten + Test-Mail an 2 Empfänger zugestellt, HTML escaped. Echter Versand braucht weiterhin Resend/SMTP-Konfiguration.
+
+## Iteration 75 – 2026-06 (Dateiverwaltung übersichtlich + iPhone-App Datei-Öffnen-Fix)
+- Dateien & Unterlagen neu: kompakte Liste mit Vorschaubild (JPG) / PDF-Kachel, Kategorie- + Fahrzeug-Badge, Datum/Grösse; Dateiname/Uploader ausgeblendet. Mobile: Kategorie-Chips statt Seitenleiste; Fahrzeug-Filter-Chips; Suche inkl. Fahrzeug.
+- Eingabe-/Bearbeiten-Modal (Bottom-Sheet auf Handy, via Portal): Titel, Kategorie (Chips), Fahrzeug optional (Chips aus Buchungs-Fahrzeugen + frei eintippbar), Bemerkungen, Upload-Feld (Titel wird aus Dateiname vorbefüllt). Komponenten in `components/admin/documents/`.
+- Backend: `admin_documents.vehicle`, `GET /api/documents/vehicles`.
+- iPhone Home-Screen-App: Same-Origin-Links öffneten im App-Fenster ohne Zurück. Fix: `FileLink` (components/FileLink.jsx) + `lib/fileOpen.js` – im Standalone-Modus werden `/api/files/...` Links durch zeitlich begrenzte Hetzner-S3-Links (andere Domain → separates Safari-Fenster mit „Fertig") ersetzt (`POST /api/file-links/presign`, nur APP_NAME-Prefix). Generierte PDFs (Rechnung, Fahrkontrolle, Erfolgsrechnung, Monatsjournal) via `deliverBlob` → `POST /api/file-links/temp` (tmp-links/, Aufräumen >24h) + Toast „Öffnen". Desktop-Verhalten unverändert. Angewendet in Dateien, Schüler-Dokumente, Rechnungs-Archiv, Fahrkontrolle-/Lektionsfotos, Bewertungsfotos, VKU-Ausweis, Buchhaltungs-Belege.
+- Getestet: iteration_72 (Backend 10/10, Frontend 100%); Portal-Seite (Schüler) nicht umgestellt.

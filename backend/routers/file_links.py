@@ -36,7 +36,10 @@ class PresignIn(BaseModel):
 
 @router.post("/presign")
 async def presign(payload: PresignIn, admin=Depends(get_current_admin)):
-    paths = list(dict.fromkeys(p.strip().lstrip("/") for p in payload.paths if p and ".." not in p))
+    paths = list(dict.fromkeys(
+        p.strip().lstrip("/") for p in payload.paths
+        if p and ".." not in p and p.strip().lstrip("/").startswith(f"{APP_NAME}/")
+    ))
     urls = await asyncio.gather(*(asyncio.to_thread(presign_get, p) for p in paths))
     return {"links": {p: u for p, u in zip(paths, urls) if u}}
 

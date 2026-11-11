@@ -1,4 +1,5 @@
 import { useRef, useState } from "react";
+import { createPortal } from "react-dom";
 import { FileText, Loader2, Upload, X } from "lucide-react";
 import { toast } from "sonner";
 import { api, formatApiError } from "@/lib/api";
@@ -49,7 +50,7 @@ export function DocumentModal({ doc, categories, vehicles, defaultCategory, onCl
     }
   };
 
-  return (
+  return createPortal(
     <div
       className="fixed inset-0 bg-[#0f172a]/50 backdrop-blur-[2px] z-50 flex items-end md:items-center justify-center md:p-4 animate-in fade-in duration-200"
       onClick={onClose}
@@ -97,7 +98,8 @@ export function DocumentModal({ doc, categories, vehicles, defaultCategory, onCl
           </button>
         </div>
       </div>
-    </div>
+    </div>,
+    document.body,
   );
 }
 
