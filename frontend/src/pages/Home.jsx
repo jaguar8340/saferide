@@ -52,13 +52,22 @@ export default function Home() {
   const { content, testimonials, gallery } = useEdit();
   const { lang } = useLang();
   useEffect(() => {
-    // Smoothly scroll to the section indicated by location.hash on mount/change
+    // Scroll to the section in location.hash (e.g. /kontakt → /#contact). Re-align a few
+    // times because gallery/reviews load later and push sections down – unless the user scrolls.
     const hash = window.location.hash?.replace("#", "");
-    if (!hash) return;
-    const t = setTimeout(() => {
-      document.getElementById(hash)?.scrollIntoView({ behavior: "smooth", block: "start" });
-    }, 200);
-    return () => clearTimeout(t);
+    if (!hash || !content) return undefined;
+    let userScrolled = false;
+    const stop = () => { userScrolled = true; };
+    const go = (behavior) => {
+      if (!userScrolled) document.getElementById(hash)?.scrollIntoView({ behavior, block: "start" });
+    };
+    const events = ["wheel", "touchstart", "keydown"];
+    events.forEach((e) => window.addEventListener(e, stop, { passive: true }));
+    const timers = [setTimeout(() => go("smooth"), 200), setTimeout(() => go("auto"), 1300), setTimeout(() => go("auto"), 2600)];
+    return () => {
+      timers.forEach(clearTimeout);
+      events.forEach((e) => window.removeEventListener(e, stop));
+    };
   }, [content]);
 
   if (!content) {
