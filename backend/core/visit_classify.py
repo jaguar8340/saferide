@@ -16,7 +16,7 @@ PAID_MEDIUMS = {"cpc", "ppc", "paid", "paidsearch", "paid_search", "paid-social"
 SEARCH = [
     ("google", "Google"), ("bing", "Bing"), ("duckduckgo", "DuckDuckGo"), ("yahoo", "Yahoo"),
     ("ecosia", "Ecosia"), ("search.ch", "search.ch"), ("qwant", "Qwant"), ("startpage", "Startpage"),
-    ("search.brave", "Brave Search"), ("yandex", "Yandex"), ("chatgpt", "ChatGPT"), ("perplexity", "Perplexity"),
+    ("search.brave.com", "Brave Search"), ("yandex", "Yandex"), ("chatgpt", "ChatGPT"), ("perplexity", "Perplexity"),
 ]
 SOCIAL = [
     ("instagram", "Instagram"), ("facebook", "Facebook"), ("fb.com", "Facebook"), ("fb.me", "Facebook"),
@@ -44,9 +44,19 @@ def is_bot(ua: str) -> bool:
     return not ua or bool(BOT_RE.search(ua))
 
 
+SOCIAL_NAMES = {n for _, n in SOCIAL}
+SEARCH_NAMES = {n for _, n in SEARCH}
+
+
 def _match(host: str, table) -> str:
+    """Domain needles (with a dot) match the host or a subdomain; brand needles match a whole host label."""
+    host = (host or "").strip().lower()
+    labels = host.split(".")
     for needle, name in table:
-        if needle in host:
+        if "." in needle:
+            if host == needle or host.endswith("." + needle):
+                return name
+        elif needle in labels:
             return name
     return ""
 
@@ -73,9 +83,9 @@ def classify_source(*, ref: str, utm_source: str, utm_medium: str, gclid: bool, 
             return f"{label} (Werbung)", CHANNEL_PAID
         if medium in ("email", "newsletter", "e-mail") or label in ("Newsletter", "E-Mail"):
             return label, CHANNEL_EMAIL
-        if _match(src, SOCIAL):
+        if label in SOCIAL_NAMES:
             return label, CHANNEL_SOCIAL
-        if label in ("Google", "Google Unternehmensprofil") or _match(src, SEARCH):
+        if label in SEARCH_NAMES or label == "Google Unternehmensprofil":
             return label, CHANNEL_SEARCH
         return label, CHANNEL_CAMPAIGN
     if host:

@@ -90,7 +90,7 @@ export function PagesCard({ pages, entries }) {
   const [tab, setTab] = useState("pages");
   const rows = tab === "pages"
     ? pages.map((p) => ({ key: p.name, label: pageLabel(p.name, p.title), title: p.name, value: p.views, meta: `${fmt(p.visitors)} Bes.` }))
-    : entries.map((p) => ({ key: p.name, label: pageLabel(p.name), title: p.name, value: p.visits }));
+    : entries.map((p) => ({ key: p.name, label: pageLabel(p.name, p.title), title: p.name, value: p.visits }));
   return (
     <BarList title="Seiten" icon={FileText} testid="analytics-pages" rows={rows}
       tabs={[{ id: "pages", label: "Aufrufe" }, { id: "entries", label: "Einstieg" }]} activeTab={tab} onTab={setTab} />

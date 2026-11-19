@@ -137,7 +137,8 @@ async def track_hit(payload: HitIn, request: Request):
         sid = str(uuid.uuid4())
         await db.analytics_sessions.insert_one({
             "id": sid, "visitor": vid, "day": day, "started": now, "last_seen": now,
-            "entry_path": payload.path, "current_path": payload.path, "pageviews": 1,
+            "entry_path": payload.path, "entry_title": payload.title.strip(),
+            "current_path": payload.path, "pageviews": 1,
             "source": source, "channel": channel, "campaign": campaign[:150],
             "term": payload.utm_term.strip()[:150], "referrer": ref_host(payload.ref),
             "device": device_of(ua, payload.w, payload.tp), "browser": browser_of(ua),
@@ -284,7 +285,7 @@ async def analytics_summary(
                     "title": {"$last": "$title"}}},
         {"$addFields": {"visitors": {"$size": "$visitors"}}}, {"$sort": {"views": -1}}, {"$limit": 20},
     ]).to_list(20)
-    entries = await _group("analytics_sessions", match, "entry_path", limit=10)
+    entries = await _group("analytics_sessions", match, "entry_path", {"title": {"$first": "$entry_title"}}, limit=10)
     regions = await _group("analytics_sessions", {**match, "region": {"$ne": ""}}, "region",
                            {"canton": {"$first": "$canton"}, "country": {"$first": "$country"}}, limit=15)
     cities = await _group("analytics_sessions", {**match, "city": {"$ne": ""}}, "city",
