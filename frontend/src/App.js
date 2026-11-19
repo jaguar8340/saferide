@@ -27,6 +27,7 @@ import { LanguageProvider } from "@/contexts/LanguageContext";
 import { AuthProvider, useAuth } from "@/contexts/AuthContext";
 import { EditProvider } from "@/contexts/EditContext";
 import { PortalAuthProvider } from "@/contexts/PortalAuthContext";
+import VisitTracker from "@/components/site/VisitTracker";
 
 // React Router v6 does not support `-` inside a single dynamic segment
 // (e.g. "/fahrschule-:slug"), so we use a single-segment dispatcher.
@@ -61,6 +62,7 @@ function App() {
           <PortalAuthProvider>
             <EditProvider>
               <BrowserRouter>
+              <VisitTracker />
               <Routes>
                 <Route path="/" element={<Home />} />
                 {/* Vanity URLs – short, memorable slugs that scroll to the

@@ -1,9 +1,10 @@
 """Contact form submissions (public POST + admin CRUD)."""
 from typing import List
 
-from fastapi import APIRouter, BackgroundTasks, Depends, HTTPException
+from fastapi import APIRouter, BackgroundTasks, Depends, HTTPException, Request
 
 from core.db import db
+from routers.analytics import client_ip, record_conversion
 from core.notify import now_ch, send_admin_notification
 from core.security import get_current_admin
 from models.schemas import ContactSubmission, ContactSubmissionCreate
@@ -12,10 +13,11 @@ router = APIRouter(tags=["contact"])
 
 
 @router.post("/contact", response_model=ContactSubmission)
-async def submit_contact(payload: ContactSubmissionCreate, background: BackgroundTasks):
+async def submit_contact(payload: ContactSubmissionCreate, background: BackgroundTasks, request: Request):
     sub = ContactSubmission(**payload.model_dump())
     await db.contact_submissions.insert_one(sub.model_dump())
     name = f"{sub.first_name} {sub.last_name}".strip()
+    background.add_task(record_conversion, client_ip(request), request.headers.get("user-agent", "")[:400], "contact")
     background.add_task(
         send_admin_notification,
         subject=f"Neue Kontaktanfrage – {name}",

@@ -132,3 +132,8 @@ frontend/node_modules/.cache/default-development/0.pack
 credentials.json
 *.key
 .credentials
+
+# GeoIP database (downloaded at runtime)
+backend/data/geo/
+*.mmdb
+backend/data/geo/city.mmdb

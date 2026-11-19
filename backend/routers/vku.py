@@ -2,9 +2,10 @@
 import uuid
 from typing import List
 
-from fastapi import APIRouter, BackgroundTasks, Depends, File, HTTPException, UploadFile
+from fastapi import APIRouter, BackgroundTasks, Depends, File, HTTPException, Request, UploadFile
 
 from core.db import db
+from routers.analytics import client_ip, record_conversion
 from core.notify import now_ch, public_url, send_admin_notification
 from core.security import get_current_admin
 from core.storage import (
@@ -56,11 +57,12 @@ async def upload_permit(file: UploadFile = File(...)):
 
 
 @router.post("/vku/registrations", response_model=VkuRegistration)
-async def create_vku_registration(payload: VkuRegistrationCreate, background: BackgroundTasks):
+async def create_vku_registration(payload: VkuRegistrationCreate, background: BackgroundTasks, request: Request):
     reg = VkuRegistration(**payload.model_dump())
     await db.vku_registrations.insert_one(reg.model_dump())
     name = f"{reg.first_name} {reg.last_name}".strip()
     permit = public_url(reg.permit_file_url) if reg.permit_file_url.startswith("/") else reg.permit_file_url
+    background.add_task(record_conversion, client_ip(request), request.headers.get("user-agent", "")[:400], "vku")
     background.add_task(
         send_admin_notification,
         subject=f"Neue VKU-Anmeldung – {name}",

@@ -24,6 +24,7 @@ from seeds.startup import run_startup_seeds
 from routers import (
     accounting,
     admin_documents,
+    analytics,
     auth,
     backup,
     backup_scripts,
@@ -76,6 +77,7 @@ api.include_router(gallery.router)
 api.include_router(contact.router)
 api.include_router(uploads.router)
 api.include_router(file_links.router)
+api.include_router(analytics.router)
 api.include_router(locations.router)
 api.include_router(blog.router)
 api.include_router(bookings.router)

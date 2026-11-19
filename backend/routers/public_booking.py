@@ -29,10 +29,11 @@ import uuid
 from datetime import datetime, timedelta, timezone
 from typing import Any, Dict, List, Optional
 
-from fastapi import APIRouter, BackgroundTasks, HTTPException, Query
+from fastapi import APIRouter, BackgroundTasks, HTTPException, Query, Request
 from pydantic import BaseModel, ConfigDict, EmailStr, Field
 
 from core.db import db
+from routers.analytics import client_ip, record_conversion
 from core.notify import now_ch, send_admin_notification
 from routers.calendar import _load_external_events, _parse_iso as _parse_iso_ext
 
@@ -351,7 +352,7 @@ class PublicBookingRequest(BaseModel):
 
 
 @router.post("/request")
-async def create_public_request(payload: PublicBookingRequest, background: BackgroundTasks):
+async def create_public_request(payload: PublicBookingRequest, background: BackgroundTasks, request: Request):
     if not re.match(r"^\d{4}-\d{2}-\d{2}$", payload.date):
         raise HTTPException(status_code=400, detail="Ungültiges Datum")
     if not re.match(r"^\d{1,2}:\d{2}$", payload.time):
@@ -432,6 +433,7 @@ async def create_public_request(payload: PublicBookingRequest, background: Backg
     }
     await db.bookings.insert_one(doc)
     d = payload.date.split("-")
+    background.add_task(record_conversion, client_ip(request), request.headers.get("user-agent", "")[:400], "booking")
     background.add_task(
         send_admin_notification,
         subject=f"Neue Buchungsanfrage – {customer_name} · {d[2]}.{d[1]}.{d[0]} {time_norm}",

@@ -24,6 +24,7 @@ import {
   Menu,
   X,
   Mail,
+  BarChart3,
 } from "lucide-react";
 import { Link, useLocation, useNavigate } from "react-router-dom";
 import { useAuth } from "@/contexts/AuthContext";
@@ -47,6 +48,7 @@ import TermsManager from "@/components/admin/TermsManager";
 import DocumentsManager from "@/components/admin/DocumentsManager";
 import GpsTrackerModule from "@/components/admin/GpsTrackerModule";
 import AccountingPage from "@/pages/AccountingPage";
+import AnalyticsDashboard from "@/components/admin/AnalyticsDashboard";
 import {
   BlogManager,
   PackagesManager,
@@ -59,6 +61,7 @@ const TABS = [
   { id: "calendar", icon: Calendar, key: "calendar", label_de: "Kalender", label_en: "Calendar" },
   { id: "booking_requests", icon: Inbox, key: "booking_requests", label_de: "Buchungsanfragen", label_en: "Booking Requests" },
   { id: "accounting", icon: Wallet, key: "accounting", label_de: "Buchhaltung", label_en: "Accounting" },
+  { id: "analytics", icon: BarChart3, key: "analytics", label_de: "Statistik", label_en: "Statistics" },
   { id: "fk_master", icon: ClipboardList, key: "fk_master", label_de: "Fahrkontrolle-Stammdaten", label_en: "Fahrkontrolle Masters" },
   { id: "business", icon: Building2, key: "business", label_de: "Fahrschul-Daten", label_en: "Business Settings" },
   { id: "email", icon: Mail, key: "email", label_de: "Mail", label_en: "Mail" },
@@ -227,6 +230,7 @@ export default function AdminDashboard() {
           {tab === "calendar" && <CalendarManager />}
           {tab === "booking_requests" && <BookingRequestsManager />}
           {tab === "accounting" && <AccountingPage />}
+          {tab === "analytics" && <AnalyticsDashboard />}
           {tab === "fk_master" && <MasterDataTab />}
           {tab === "business" && <BusinessSettingsManager />}
           {tab === "email" && <MailModule />}
