@@ -1,8 +1,9 @@
 import { useCallback, useEffect, useState } from "react";
-import { CheckCircle2, ChevronDown, ClipboardList, Copy, FileText, Loader2, Send } from "lucide-react";
+import { CheckCircle2, ChevronDown, ClipboardList, Copy, Eye, FileText, Loader2, Send } from "lucide-react";
 import { toast } from "sonner";
 import { api, formatApiError } from "@/lib/api";
 import { FileLink } from "@/components/FileLink";
+import { FormAnswersPanel } from "./FormAnswersPanel";
 import {
   DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuTrigger,
 } from "@/components/ui/dropdown-menu";
@@ -53,6 +54,7 @@ export function StudentFormsSection({ student }) {
   const [forms, setForms] = useState(null);
   const [requests, setRequests] = useState([]);
   const [busy, setBusy] = useState(null);
+  const [openAnswers, setOpenAnswers] = useState(null);
 
   const load = useCallback(async () => {
     try {
@@ -92,7 +94,9 @@ export function StudentFormsSection({ student }) {
         <p className="text-sm text-[#78716c]" data-testid="student-forms-empty">Noch keine aktiven Formulare – im Menü unter „Formulare“ erstellen.</p>
       ) : forms.map((f) => {
         const mine = requests.filter((r) => r.form_id === f.id);
-        const done = mine.find((r) => r.status === "completed");
+        const completed = mine.filter((r) => r.status === "completed");
+        const done = completed[0];
+        const showing = openAnswers === f.id;
         const req = mine.find((r) => r.status !== "completed") || done;
         return (
           <div key={f.id} data-testid={`student-form-row-${f.id}`}
@@ -108,6 +112,15 @@ export function StudentFormsSection({ student }) {
               <button type="button" onClick={() => copy(req.fill_url)} title="Link kopieren" data-testid={`student-form-copy-${f.id}`}
                 className="w-8 h-8 flex items-center justify-center rounded-full text-[#57534e] hover:bg-white"><Copy size={13} /></button>
             )}
+            {done && (
+              <button type="button" onClick={() => setOpenAnswers(showing ? null : f.id)} aria-expanded={showing}
+                data-testid={`student-form-answers-${f.id}`}
+                className={`inline-flex items-center gap-1.5 text-[10px] font-semibold tracking-widest uppercase px-3 py-2 rounded-full border transition-colors ${
+                  showing ? "bg-[#ff5a36] border-[#ff5a36] text-white" : "bg-white border-[#e7e5e4] text-[#0f172a] hover:border-[#0f172a]"
+                }`}>
+                <Eye size={11} /> Antworten
+              </button>
+            )}
             {done?.pdf_url && (
               <FileLink href={done.pdf_url} label={f.title} data-testid={`student-form-pdf-${f.id}`}
                 title={`Ausgefüllt am ${fmtDate(done.completed_at)}`}
@@ -116,6 +129,7 @@ export function StudentFormsSection({ student }) {
               </FileLink>
             )}
             <SendButton student={student} busy={busy === f.id} onSend={(t) => send(f, t)} testid={`student-form-send-${f.id}`} />
+            {showing && <FormAnswersPanel completed={completed} testid={`student-form-answers-panel-${f.id}`} />}
           </div>
         );
       })}

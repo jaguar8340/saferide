@@ -789,3 +789,8 @@ admin@saferide.ch / SafeRide2026!  (siehe `/app/memory/test_credentials.md`)
 - Backend `routers/forms.py`: forms, form_requests (Token 30 Tage, gleicher Link bei erneutem Senden solange ausstehend), atomarer Submit (pending→submitting), PDF via `core/form_pdf.py` (Briefkopf, Antworten, Unterschrift) → S3 + student_documents (Kategorie „form"), Aktivität, Admin-Benachrichtigung. Portal: GET /api/portal/forms → Karte „Offene Formulare" im Schüler-Portal.
 - Getestet: iteration_74 (Backend 6/6, Frontend ~97%) + Fixes: abgeschlossenes PDF bleibt sichtbar bei neuem Versand, Mehrfachauswahl-Checkbox eckig, Doppel-Absenden verhindert.
 - Offen (Low): inaktive Formulare per API versendbar, Meldung bei gelöschtem Formular-Link, Unterschrift-Bildprüfung, veralteter PDF-Link nach Löschen des Dokuments.
+
+## Iteration 78 – 2026-11 (Formular-Antworten im Admin)
+- `GET /api/form-requests/{request_id}` (Admin): Fragen (Snapshot) + Antworten; Unterschrift nur als „unterschrieben".
+- Schüler → Übersicht → Formulare: Button „Antworten" klappt `FormAnswersPanel.jsx` auf (Frage/Antwort-Liste, Auswahl als Badge, Mehrfachauswahl als Chips, leere Antworten markiert); bei mehreren Ausfüllungen Umschalter nach Datum.
+- Selbst getestet (curl + Screenshot Desktop/Mobil).

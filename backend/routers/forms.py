@@ -218,6 +218,30 @@ async def student_form_requests(student_id: str, admin=Depends(get_current_admin
     return rows
 
 
+@router.get("/form-requests/{request_id}")
+async def form_request_answers(request_id: str, admin=Depends(get_current_admin)):
+    """Filled-in answers for display in the admin (signatures only as 'signed')."""
+    req = await db.form_requests.find_one({"id": request_id, "status": "completed"}, {"_id": 0, "token": 0})
+    if not req:
+        raise HTTPException(404, "Keine Antworten gefunden")
+    questions = (req.get("form_snapshot") or {}).get("questions")
+    if not questions:
+        form = await db.forms.find_one({"id": req["form_id"]}, {"_id": 0, "questions": 1}) or {}
+        questions = form.get("questions", [])
+    answers = req.get("answers") or {}
+    items = []
+    for q in questions:
+        a = answers.get(q["id"])
+        if q["type"] == "signature":
+            a = bool(a)
+        elif q["type"] == "multi":
+            a = a if isinstance(a, list) else []
+        else:
+            a = a if isinstance(a, str) else ""
+        items.append({"id": q["id"], "label": q["label"], "type": q["type"], "answer": a})
+    return {k: req.get(k) for k in ("id", "form_id", "form_title", "completed_at", "target", "recipient_email", "pdf_url")} | {"items": items}
+
+
 # --------------------------------------------------------------------------- public fill page
 
 async def _load_request(token: str):
