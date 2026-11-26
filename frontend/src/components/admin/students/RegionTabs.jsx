@@ -65,18 +65,20 @@ export function RegionTabs({ tabs, activeTab, counts, onSelect, searching }) {
             <span className="w-full md:w-auto md:flex-1 truncate text-[10.5px] md:text-[11px] font-semibold tracking-wider uppercase leading-tight">
               {t.label}
             </span>
-            <span
-              data-testid={`admin-students-region-count-${t.key}`}
-              className={`absolute top-1.5 right-1.5 md:static inline-flex items-center justify-center min-w-[20px] h-[18px] px-1 rounded-full text-[10px] font-semibold ${
-                active
-                  ? "bg-[#ff5a36] text-white"
-                  : searching && count > 0
-                    ? "bg-[#ff5a36]/15 text-[#c2410c]"
-                    : "bg-[#f1f5f9] text-[#64748b]"
-              }`}
-            >
-              {count}
-            </span>
+            {t.key !== "done" && (
+              <span
+                data-testid={`admin-students-region-count-${t.key}`}
+                className={`absolute top-1.5 right-1.5 md:static inline-flex items-center justify-center min-w-[20px] h-[18px] px-1 rounded-full text-[10px] font-semibold ${
+                  active
+                    ? "bg-[#ff5a36] text-white"
+                    : searching && count > 0
+                      ? "bg-[#ff5a36]/15 text-[#c2410c]"
+                      : "bg-[#f1f5f9] text-[#64748b]"
+                }`}
+              >
+                {count}
+              </span>
+            )}
           </button>
         );
       })}
