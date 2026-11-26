@@ -23,7 +23,7 @@ function OptionButton({ selected, multi, label, onClick, testid }) {
         selected ? "border-[#ff5a36] bg-[#fff7ed]" : "border-[#e7e5e4] bg-white hover:border-[#fdba74]"
       }`}
     >
-      <span className={`shrink-0 w-6 h-6 flex items-center justify-center border-2 transition-colors ${multi ? "rounded-md" : "rounded-full"} ${
+      <span className={`shrink-0 w-6 h-6 flex items-center justify-center border-2 transition-colors ${multi ? "rounded-[6px]" : "rounded-full"} ${
         selected ? "border-[#ff5a36] bg-[#ff5a36] text-white" : "border-[#cbd5e1] bg-white"
       }`}>
         {selected && (multi ? <Check size={14} strokeWidth={3} /> : <span className="w-2.5 h-2.5 rounded-full bg-white" />)}

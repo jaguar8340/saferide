@@ -1,0 +1,44 @@
+{
+  "summary": "Formulare feature tested end-to-end (backend pytest 6/6 incl. full lifecycle; UI via Playwright on desktop 1920/1440, iPad 820x1180 & 1180x820, iPhone 390x844). Admin menu 'Formulare', form builder (all 5 question types, validation toasts for title/label/options, Ja/Nein preset, reorder, remove, required, dirty badge, preview modal, save POST+PATCH, list stats, soft delete with confirm), student Übersicht 'Formulare' card (below AGB, status pills Nicht gesendet/Ausstehend/Ausgefüllt, dropdown student/guardian, copy link, PDF button, toast 'Link erstellt'), public fill page (required highlighting + toast + no request, single/multi choice, finger signature draw/clear, progress bar, success screen, 'Bereits ausgefüllt' on reopen, 'Link nicht gültig' for garbage token, no WhatsApp FAB, no horizontal overflow, inputs 16px, options 52px tall), PDF stored in Dokumente under 'Formulare' with correct label; PDF text verified (letterhead, title, meta, answers, bullets, signature image), student portal 'Offene Formulare' card + link and hidden when none pending. All core flows work. Only minor UX/robustness issues found.",
+  "backend_issues": {
+    "critical": [],
+    "minor": [
+      {"endpoint": "POST /api/forms-public/{token}", "issue": "Double-submit race: status check (_load_request) and the final update are not atomic; two concurrent POSTs can both pass and create 2 PDFs/documents. Use find_one_and_update({id, status:'pending'} -> 'submitting') or update_one with status filter and check modified_count before storing."},
+      {"endpoint": "POST /api/forms/{id}/send/{student_id}", "issue": "Allows sending an INACTIVE form (only archived is checked) – the recipient then gets a 410 'nicht mehr aktiv' page. Should return 400 for active=false."},
+      {"endpoint": "GET /api/forms-public/{token} after DELETE /api/forms/{id}", "issue": "Archive cancels pending requests, so an old link returns 404 'Dieser Link ist ungültig oder wurde ersetzt' instead of 410 'nicht mehr aktiv' (review request expected 410 for archived). Cosmetic message mismatch only."},
+      {"endpoint": "POST /api/forms-public/{token}", "issue": "Signature only validated by 'data:image/png;base64,' prefix; a corrupt payload passes required-check and PDF shows '— keine Unterschrift —'. Consider validating it decodes as an image."},
+      {"endpoint": "DELETE /api/students/{id}/documents/{doc}", "issue": "Deleting the form PDF document leaves form_requests.pdf_url/document_id pointing to a deleted file (stale 'PDF' button in Übersicht)."},
+      {"endpoint": "unrelated (pre-existing)", "issue": "backend.err.log shows ResponseValidationError lesson_credit_balance=-3 violates ge=0 in models/schemas.py:226 – some student response 500s. Not part of this feature."}
+    ]
+  },
+  "frontend_issues": {
+    "ui_bugs": [
+      {"component": "FormRenderer OptionButton (multi)", "issue": "Mehrfachauswahl indicator uses 'rounded-md' which resolves to 14px radius on a 24px box (theme --radius) -> unchecked checkbox looks identical to a radio circle. Use rounded-[6px]/rounded-sm for multi.", "selector": "[data-testid='form-q-{i}-option-{j}'] span", "priority": "LOW"}
+    ],
+    "integration_issues": [
+      {"flow": "Student Übersicht Formulare row", "issue": "Row shows only the most recent request per form (requests.find by form_id). After a student completes a form and the admin then sends it to the guardian (or re-sends), the 'Ausgefüllt' pill and PDF button for the completed request disappear (verified). Unlike AGB, student vs guardian status isn't shown separately. Suggest showing latest completed PDF alongside a pending status, or per-target lines.", "affected_selectors": ["student-form-status-{formId}", "student-form-pdf-{formId}"]}
+    ],
+    "design_issues": []
+  },
+  "test_report_links": ["/app/backend/tests/test_iteration74_forms.py", "/app/test_reports/pytest/pytest_iter74.xml"],
+  "action_items": [
+    "Make public submit atomic (prevent duplicate PDFs on concurrent submits)",
+    "Reject send for inactive forms (400)",
+    "Student Übersicht: keep completed status/PDF visible when a newer request (e.g. guardian) is pending",
+    "Multi-choice indicator: use small radius so it looks like a checkbox",
+    "Optional: clear pdf_url on form_requests when the linked document is deleted",
+    "Unrelated: fix lesson_credit_balance ge=0 response validation error (negative balance)"
+  ],
+  "critical_code_review_comments": [
+    "forms.py: _load_request + update_one not atomic (race on submit).",
+    "forms.py send_form: no active check.",
+    "StudentFormsSection: requests.find(r => r.form_id === f.id) hides older completed requests.",
+    "Security OK: admin endpoints require JWT (401 verified), token not returned in form-requests, answers excluded, signature size limited, choice values not in options ignored, multi filtered."
+  ],
+  "updated_files": ["/app/backend/tests/test_iteration74_forms.py"],
+  "success_rate": {"backend": "100% (6/6 tests, ~40 assertions)", "frontend": "~97% (all flows pass; 1 low-priority visual + 1 UX issue)"},
+  "seed_data_creation": "Created forms 'TEST_Iter74 Form v2', 'TEST_Iter74 Empty', 'TEST_Iter74 X', 'TEST_Iter74 Portal' (pytest, archived in teardown) and 'TEST_UI Iter74 Form' (UI, archived via forms-delete). Completed requests/PDFs added to TEST student d3c39b67 (2x 'Formular: TEST_UI Iter74 Form' docs remain; pytest doc deleted). Seed student Stefan Haas (443c0166...) received one TEST form request (now cancelled via archive) and one 'form.sent' activity log entry – side effect on seed data.",
+  "retest_needed": false,
+  "should_main_agent_self_test": true,
+  "context_for_next_testing_agent": "Admin student detail opens on 'Schülerblatt' tab by default; click admin-student-tab-overview to reach student-forms-section. Use wait_for_selector('[data-testid=admin-dashboard]') after login (URL /admin/login matches **/admin**). Signature drawing with page.mouse on canvas [data-testid=form-q-{i}-signature] works after scrollIntoView center. Original seed form 'TEST Gesundheitsfragebogen' (id 6275ed9a-28ab-4351-905a-e59137713e9b) untouched. Run: cd /app/backend && REACT_APP_BACKEND_URL=... python -m pytest tests/test_iteration74_forms.py"
+}

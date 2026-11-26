@@ -781,3 +781,11 @@ admin@saferide.ch / SafeRide2026!  (siehe `/app/memory/test_credentials.md`)
 - Admin Tab „Statistik" (`AnalyticsDashboard.jsx` + `analytics/*`): KPIs mit Vorperiode, Verlauf-Chart (recharts), Herkunft Weg (mit Anfragen) + Kanal-Balken, Herkunft Ort (Kantone mit Wappen/Orte/Länder), Kampagnen-Tabelle, Seiten (Aufrufe/Einstieg), Geräte/Browser/System, Anfragen nach Art, Live-Panel (15 s), Tipps (Google-Ads-URL-Suffix, Unternehmensprofil-, Instagram-Link, notrack).
 - Getestet: iteration_73 (Backend 22/22, Frontend 100%). Danach gefixt: ChatGPT/about.com als „X/Twitter" erkannt (Substring), utm ig/fb Kanal, Einstiegsseiten-Titel.
 - Offen (Low): Mitternachts-Attribution, Rate-Limit für /track/hit, Kopier-Fehlermeldung, doppelte „Preise"-Zeilen bei Alt-Pfaden, Kampagnen-Tabelle mobil gestapelt.
+
+## Iteration 77 – 2026-11 (Formulare / Fragebögen)
+- Admin Menü „Formulare" (`FormsManager.jsx` + `admin/forms/*`): mehrere Formulare, Fragen-Typen Kurzer Text, Langer Text, Auswahl (inkl. Ja/Nein-Vorlage), Mehrfachauswahl, Unterschrift; Pflichtfeld, Hinweis, Reihenfolge, Vorschau, Aktiv-Schalter, Soft-Delete (archived).
+- Schüler → Übersicht: Karte „Formulare" (`StudentFormsSection.jsx`) unter AGB: Status Nicht gesendet / Ausstehend / Ausgefüllt, Senden an Schüler:in oder Erziehungsberechtigte:n (Dropdown), Link kopieren, PDF.
+- Öffentliche Seite `/formular/:token` (`FormFill.jsx`, `forms/FormRenderer.jsx`, `forms/SignaturePad.jsx`): iPhone/iPad-optimiert (16px Inputs, grosse Tap-Flächen, Finger-Unterschrift mit Pointer-Events, Fortschritt + Absenden-Leiste mit Safe-Area), kein WhatsApp-Button, nicht im Tracking.
+- Backend `routers/forms.py`: forms, form_requests (Token 30 Tage, gleicher Link bei erneutem Senden solange ausstehend), atomarer Submit (pending→submitting), PDF via `core/form_pdf.py` (Briefkopf, Antworten, Unterschrift) → S3 + student_documents (Kategorie „form"), Aktivität, Admin-Benachrichtigung. Portal: GET /api/portal/forms → Karte „Offene Formulare" im Schüler-Portal.
+- Getestet: iteration_74 (Backend 6/6, Frontend ~97%) + Fixes: abgeschlossenes PDF bleibt sichtbar bei neuem Versand, Mehrfachauswahl-Checkbox eckig, Doppel-Absenden verhindert.
+- Offen (Low): inaktive Formulare per API versendbar, Meldung bei gelöschtem Formular-Link, Unterschrift-Bildprüfung, veralteter PDF-Link nach Löschen des Dokuments.

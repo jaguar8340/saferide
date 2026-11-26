@@ -287,7 +287,17 @@ async def submit_public_form(token: str, payload: SubmitIn, background: Backgrou
         raise HTTPException(409, "Dieses Formular wurde bereits abgeschickt.")
     questions = form.get("questions", [])
     answers = _validate(questions, payload.answers)
+    claimed = await db.form_requests.update_one({"id": req["id"], "status": "pending"}, {"$set": {"status": "submitting"}})
+    if not claimed.modified_count:
+        raise HTTPException(409, "Dieses Formular wurde bereits abgeschickt.")
+    try:
+        return await _complete(req, form, student, questions, answers, background)
+    except Exception:
+        await db.form_requests.update_one({"id": req["id"], "status": "submitting"}, {"$set": {"status": "pending"}})
+        raise
 
+
+async def _complete(req: dict, form: dict, student: dict, questions: List[dict], answers: Dict, background: BackgroundTasks):
     settings = await get_or_create_settings()
     now = datetime.now(timezone.utc)
     completed_label = now.astimezone(ZoneInfo("Europe/Zurich")).strftime("%d.%m.%Y, %H:%M Uhr")

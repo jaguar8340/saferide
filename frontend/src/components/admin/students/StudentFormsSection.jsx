@@ -91,7 +91,9 @@ export function StudentFormsSection({ student }) {
       {forms.length === 0 ? (
         <p className="text-sm text-[#78716c]" data-testid="student-forms-empty">Noch keine aktiven Formulare – im Menü unter „Formulare“ erstellen.</p>
       ) : forms.map((f) => {
-        const req = requests.find((r) => r.form_id === f.id);
+        const mine = requests.filter((r) => r.form_id === f.id);
+        const done = mine.find((r) => r.status === "completed");
+        const req = mine.find((r) => r.status !== "completed") || done;
         return (
           <div key={f.id} data-testid={`student-form-row-${f.id}`}
             className="flex flex-wrap items-center gap-x-3 gap-y-2 bg-[#fafaf9] border border-[#f3f0eb] rounded-xl px-4 py-3">
@@ -106,8 +108,9 @@ export function StudentFormsSection({ student }) {
               <button type="button" onClick={() => copy(req.fill_url)} title="Link kopieren" data-testid={`student-form-copy-${f.id}`}
                 className="w-8 h-8 flex items-center justify-center rounded-full text-[#57534e] hover:bg-white"><Copy size={13} /></button>
             )}
-            {req?.status === "completed" && req.pdf_url && (
-              <FileLink href={req.pdf_url} label={f.title} data-testid={`student-form-pdf-${f.id}`}
+            {done?.pdf_url && (
+              <FileLink href={done.pdf_url} label={f.title} data-testid={`student-form-pdf-${f.id}`}
+                title={`Ausgefüllt am ${fmtDate(done.completed_at)}`}
                 className="inline-flex items-center gap-1.5 text-[10px] font-semibold tracking-widest uppercase text-[#0f172a] border border-[#e7e5e4] bg-white px-3 py-2 rounded-full hover:border-[#0f172a]">
                 <FileText size={11} /> PDF
               </FileLink>
