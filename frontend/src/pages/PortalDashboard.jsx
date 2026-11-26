@@ -19,6 +19,7 @@ import {
 import { toast } from "sonner";
 import { usePortalAuth } from "@/contexts/PortalAuthContext";
 import { TrackDetailPanel } from "@/components/admin/GpsTrackerModule";
+import { PortalFormsSection } from "@/components/portal/PortalFormsSection";
 
 export default function PortalDashboard() {
   const { status, student, logout, api } = usePortalAuth();
@@ -104,6 +105,7 @@ export default function PortalDashboard() {
         </div>
       ) : (
         <div className="max-w-5xl mx-auto p-4 md:p-6 space-y-5">
+          <PortalFormsSection api={api} />
           {/* Abo balance highlight — only when the student has an active abo */}
           {Number(data.student?.lesson_credit_balance || 0) > 0 && (
             <section

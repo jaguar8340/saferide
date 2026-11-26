@@ -56,6 +56,7 @@ export default function WhatsAppFab() {
 
   if (pathname.startsWith("/admin")) return null;
   if (pathname.startsWith("/preview/")) return null;
+  if (pathname.startsWith("/formular/")) return null;
   const rawPhone = content?.contact?.phone || content?.contact?.whatsapp;
   if (!rawPhone) return null;
 

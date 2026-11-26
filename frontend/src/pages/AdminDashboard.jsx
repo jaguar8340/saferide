@@ -49,6 +49,7 @@ import DocumentsManager from "@/components/admin/DocumentsManager";
 import GpsTrackerModule from "@/components/admin/GpsTrackerModule";
 import AccountingPage from "@/pages/AccountingPage";
 import AnalyticsDashboard from "@/components/admin/AnalyticsDashboard";
+import FormsManager from "@/components/admin/FormsManager";
 import {
   BlogManager,
   PackagesManager,
@@ -66,6 +67,7 @@ const TABS = [
   { id: "business", icon: Building2, key: "business", label_de: "Fahrschul-Daten", label_en: "Business Settings" },
   { id: "email", icon: Mail, key: "email", label_de: "Mail", label_en: "Mail" },
   { id: "terms", icon: FileText, key: "terms", label_de: "AGB", label_en: "Terms" },
+  { id: "forms", icon: ClipboardList, key: "forms", label_de: "Formulare", label_en: "Forms" },
   { id: "documents", icon: FolderOpen, key: "documents", label_de: "Dateien", label_en: "Documents" },
   { id: "gps", icon: RouteIcon, key: "gps", label_de: "GPS-Tracker", label_en: "GPS Tracker" },
   { id: "backup", icon: HardDriveDownload, key: "backup", label_de: "Datensicherung", label_en: "Backup" },
@@ -231,6 +233,7 @@ export default function AdminDashboard() {
           {tab === "booking_requests" && <BookingRequestsManager />}
           {tab === "accounting" && <AccountingPage />}
           {tab === "analytics" && <AnalyticsDashboard />}
+          {tab === "forms" && <FormsManager />}
           {tab === "fk_master" && <MasterDataTab />}
           {tab === "business" && <BusinessSettingsManager />}
           {tab === "email" && <MailModule />}

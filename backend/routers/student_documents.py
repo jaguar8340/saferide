@@ -26,7 +26,7 @@ from models.schemas import StudentDocument
 
 router = APIRouter(prefix="/students", tags=["student-documents"])
 
-ALLOWED_CATEGORIES = {"misc", "permit", "id", "contract", "invoice", "other"}
+ALLOWED_CATEGORIES = {"misc", "permit", "id", "contract", "invoice", "other", "form"}
 
 
 async def _ensure_student(student_id: str) -> dict:

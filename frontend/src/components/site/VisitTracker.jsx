@@ -5,7 +5,7 @@ import { API } from "@/lib/api";
 // Captured at first script load – before client-side redirects (e.g. /preise → /#pricing) drop the query.
 const LANDING_SEARCH = typeof window !== "undefined" ? window.location.search : "";
 const LANDING_REF = typeof document !== "undefined" ? document.referrer : "";
-const SKIP_PATH = /^\/(admin|portal|agb|preview)(\/|$)/;
+const SKIP_PATH = /^\/(admin|portal|agb|preview|formular)(\/|$)/;
 const SECTIONS = new Set(["#about", "#pricing", "#services", "#contact"]);
 
 function optedOut() {

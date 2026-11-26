@@ -9,6 +9,7 @@ import PortalLogin from "@/pages/PortalLogin";
 import PortalSetup from "@/pages/PortalSetup";
 import PortalDashboard from "@/pages/PortalDashboard";
 import AgbConfirm from "@/pages/AgbConfirm";
+import FormFill from "@/pages/FormFill";
 import AblaufPage from "@/pages/AblaufPage";
 import VkuPage from "@/pages/VkuPage";
 import LocationPage from "@/pages/LocationPage";
@@ -100,6 +101,7 @@ function App() {
                 <Route path="/portal/setup" element={<PortalSetup />} />
                 <Route path="/portal" element={<PortalDashboard />} />
                 <Route path="/agb/:token" element={<AgbConfirm />} />
+                <Route path="/formular/:token" element={<FormFill />} />
                 <Route
                   path="/admin"
                   element={

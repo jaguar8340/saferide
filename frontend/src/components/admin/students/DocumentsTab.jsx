@@ -24,6 +24,7 @@ const CATEGORIES = [
   { id: "id",       label: "ID / Pass" },
   { id: "contract", label: "Vertrag" },
   { id: "invoice",  label: "Rechnung" },
+  { id: "form",     label: "Formulare" },
   { id: "other",    label: "Sonstiges" },
   { id: "misc",     label: "Uncategorized" },
 ];

@@ -38,6 +38,7 @@ import LessonsTab from "@/components/admin/students/LessonsTab";
 import InvoicesTab from "@/components/admin/students/InvoicesTab";
 import ActivitiesTab from "@/components/admin/students/ActivitiesTab";
 import DocumentsTab from "@/components/admin/students/DocumentsTab";
+import { StudentFormsSection } from "@/components/admin/students/StudentFormsSection";
 
 /** Return years between an ISO birthdate (YYYY-MM-DD) and today.
  *  Returns null when input is missing/invalid. */
@@ -442,6 +443,7 @@ function OverviewTab({ student, onSave, onRefresh }) {
       </div>
 
       <AgbSection student={student} onRefresh={onRefresh} />
+      <StudentFormsSection student={student} />
 
       {/* Portal-Zugang — separater Block mit klar sichtbarem Abstand unter der AGB */}
       <div className="mt-8">
