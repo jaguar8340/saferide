@@ -240,7 +240,7 @@ export default function StudentsManager() {
             Schüler
           </h2>
           <p className="text-[#475569] text-sm mt-1 font-medium">
-            {items.length} Schüler:in{items.length === 1 ? "" : "nen"} — Klick auf einen Eintrag öffnet die Fahrkontrolle.
+            <span data-testid="admin-students-active-count">{items.filter((s) => s.archived !== true).length} aktive Schüler</span> — Klick auf einen Eintrag öffnet die Fahrkontrolle.
           </p>
         </div>
         <button
